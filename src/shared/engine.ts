@@ -5,11 +5,12 @@ import {
   peakById, professionById,
 } from './data.ts';
 import {
-  bankRate, buyerPrice, creditPayment, donationFor, downFor, dumpPrice, dumpStockPrice, finance, flowFor, hasPerk, hasSkill,
+  bankRate, buyerPrice, creditPayment, donationFor, downFor, dumpPrice, dumpStockPrice, finance, hasPerk, hasSkill, holdingFor,
   insuranceFee, maxLoan, plateauIncome, rescueValue, skillPrice, temptCost,
 } from './finance.ts';
+import { SHARE_STEP, canJoin, freeShare, ownersOf, partnersIn, shareOf, takenShare, tally } from './partners.ts';
 import type {
-  Action, AssetCard, DeckId, GameEvent, GameState, MarketEffect, Player, PlayerId, PublicState, Settings, Ticker, Tone, Turn, WantCard, WeatherId,
+  Action, AssetCard, DeckId, GameEvent, GameState, Holding, MarketEffect, Player, PlayerId, PublicState, Settings, Ticker, Tone, Turn, WantCard, WeatherId,
 } from './types.ts';
 
 /** Понятная игроку причина, почему действие не прошло. */
@@ -43,7 +44,7 @@ function shuffle<T>(s: GameState, list: T[]): T[] {
 // ─── Создание партии ─────────────────────────────────────────────────────────
 
 const emptyTurn = (): Turn => ({
-  no: 0, player: '', stage: 'roll', dice: [], card: null, choices: [], actor: '', pending: [], auction: null, auctioned: false, gamble: null, result: null, reachedPeak: false,
+  no: 0, player: '', stage: 'roll', dice: [], card: null, choices: [], actor: '', pending: [], auction: null, auctioned: false, pool: null, votes: {}, gamble: null, result: null, reachedPeak: false,
 });
 
 export const DEFAULT_SETTINGS: Settings = { mode: 'full', currency: 'usd', timer: 0, professions: 'random', limit: 0 };
@@ -163,16 +164,29 @@ export function removePlayer(s: GameState, id: PlayerId): void {
 function dropFromTurn(s: GameState, id: PlayerId): void {
   const t = s.turn;
   if (t.actor === id) {
+    refundPool(s);
     t.actor = t.player;
     t.pending = [];
     t.stage = 'end';
+    return;
+  }
+  // Доля ушедшего партнёра возвращается организатору.
+  if (t.pool) {
+    delete t.pool.shares[id];
+    delete t.pool.paid[id];
+  }
+  if (t.stage === 'market') {
+    t.pending = t.pending.filter((x) => x !== id);
+    recount(s);
+    if (t.pending.length === 0) settle(s, id);
     return;
   }
   if (!t.pending.includes(id)) return;
   t.pending = t.pending.filter((x) => x !== id);
   if (t.pending.length === 0) {
     if (t.stage === 'auction') closeAuction(s);
-    else if (t.stage === 'market' || t.stage === 'deal') t.stage = 'end';
+    else if (t.stage === 'partners') closeInvite(s);
+    else if (t.stage === 'deal') t.stage = 'end';
   }
 }
 
@@ -307,6 +321,7 @@ function nextTurn(s: GameState): void {
   // Игрок ушёл, не выбрав карточку: обе возвращаются в игру.
   if (s.turn.choices.length) s.discards[s.turn.card!.deck].push(...s.turn.choices);
   s.offers = s.offers.filter((o) => o.from !== s.turn.player);
+  refundPool(s);
   beginTurn(s, i + 1);
 }
 
@@ -533,21 +548,22 @@ function applyEffect(s: GameState, e: MarketEffect): void {
     }
     case 'rent': {
       let n = 0;
-      for (const p of everyone) for (const h of p.holdings) if (h.kind === e.kind) (h.flow += e.add), n++;
+      for (const p of everyone) for (const h of p.holdings) if (h.kind === e.kind) (h.flow += Math.round((e.add * shareOf(h)) / 100)), n++;
       return result(s, n ? 'good' : 'plain', n ? `Каждый такой объект теперь приносит на ${M(e.add)} в месяц больше.` : 'Такого имущества пока ни у кого нет.');
     }
     case 'repair': {
       let n = 0;
       for (const p of everyone) {
-        const count = p.holdings.filter((h) => h.kind === e.kind).length;
-        if (!count) continue;
-        n += count;
+        const share = p.holdings.reduce((sum, h) => sum + (h.kind === e.kind ? shareOf(h) : 0), 0);
+        if (!share) continue;
+        n++;
         if (hasPerk(p, 'handy')) {
           log(s, p, 'чинит всё своими руками', 'good');
           continue;
         }
-        pay(s, p, -e.cost * count);
-        log(s, p, `платит за ремонт ${M(e.cost * count)}`, 'bad');
+        const cost = Math.round((e.cost * share) / 100);
+        pay(s, p, -cost);
+        log(s, p, `платит за ремонт ${M(cost)}`, 'bad');
       }
       return result(s, n ? 'bad' : 'plain', n ? `Ремонт стоит ${M(e.cost)} за каждый объект.` : 'Такого имущества пока ни у кого нет, обошлось.');
     }
@@ -604,7 +620,102 @@ function showDeal(s: GameState, deck: 'small' | 'big', id: string): void {
 function settle(s: GameState, id: PlayerId): void {
   const t = s.turn;
   t.pending = t.pending.filter((x) => x !== id);
-  if (t.pending.length === 0) t.stage = 'end';
+  if (t.pending.length > 0) return;
+  if (t.stage === 'market') {
+    for (const [deal, votes] of Object.entries(t.votes ?? {})) {
+      const owner = ownersOf(s, deal)[0];
+      if (owner && Object.values(votes).includes(true)) log(s, null, `Партнёры не договорились, «${owner.h.title}» остаётся у них`);
+    }
+  }
+  t.stage = 'end';
+}
+
+// ─── Партнёры ────────────────────────────────────────────────────────────────
+
+/** Все приглашённые ответили: решение снова за организатором. */
+function closeInvite(s: GameState): void {
+  const t = s.turn;
+  t.stage = 'deal';
+  t.pending = [t.actor];
+}
+
+/** Сделка не состоялась: взносы возвращаются партнёрам. */
+function refundPool(s: GameState): void {
+  const pool = s.turn.pool;
+  if (!pool) return;
+  for (const [id, sum] of Object.entries(pool.paid)) pay(s, player(s, id), sum);
+  s.turn.pool = null;
+}
+
+const marketEffect = (s: GameState): MarketEffect | null => {
+  const card = s.turn.card ? cardById(s.turn.card.id) : null;
+  return card?.type === 'market' || card?.type === 'notice' ? card.effect : null;
+};
+
+/** Кому из партнёров цена не покроет его часть долга. Продажа не должна загонять в минус. */
+function shortOf(s: GameState, deal: string): Player | null {
+  const effect = marketEffect(s);
+  return (effect && ownersOf(s, deal).find(({ p, h }) => p.cash + (buyerPrice(s, p, h, effect) ?? 0) - h.debt < 0)?.p) || null;
+}
+
+/** Осталось ли игроку что решать по карточке покупателя. */
+function undecided(s: GameState, p: Player): boolean {
+  const effect = marketEffect(s);
+  return !!effect && p.holdings.some((h) => buyerPrice(s, p, h, effect) !== null && (!h.deal || s.turn.votes?.[h.deal]?.[p.id] === undefined));
+}
+
+function dropHolding(s: GameState, p: Player, h: Holding): void {
+  p.holdings = p.holdings.filter((x) => x.id !== h.id);
+  s.offers = s.offers.filter((o) => o.holdingId !== h.id);
+}
+
+/** Имущество продано целиком, каждый партнёр получает за свою долю. */
+function sellShared(s: GameState, deal: string): void {
+  const effect = marketEffect(s)!;
+  const owners = ownersOf(s, deal);
+  delete s.turn.votes![deal];
+  log(s, null, `Партнёры продают «${owners[0].h.title}»`, 'good');
+  for (const { p, h } of owners) {
+    const net = (buyerPrice(s, p, h, effect) ?? 0) - h.debt;
+    dropHolding(s, p, h);
+    p.stats.earnedOnSales += net - h.down;
+    pay(s, p, net);
+    log(s, p, `получает за долю ${shareOf(h)}% ${M(net)}`, net >= h.down ? 'good' : 'bad');
+  }
+  for (const { p } of owners) if (s.turn.pending.includes(p.id) && !undecided(s, p)) settle(s, p.id);
+}
+
+/** Доли перешли из рук в руки: согласных могло стать больше половины. */
+function recount(s: GameState): void {
+  if (s.turn.stage !== 'market') return;
+  for (const deal of Object.keys(s.turn.votes ?? {})) if (tally(s, deal).passed && !shortOf(s, deal)) sellShared(s, deal);
+}
+
+const named = (h: Holding) => (h.deal ? `долю ${shareOf(h)}% в «${h.title}»` : `«${h.title}»`);
+
+/** Купленная доля складывается с той, что уже была. Собрал все 100%, владеешь один. */
+function receive(s: GameState, p: Player, h: Holding): void {
+  const mine = h.deal ? p.holdings.find((x) => x.deal === h.deal) : undefined;
+  if (!mine) {
+    p.holdings.push(h);
+    return;
+  }
+  s.offers = s.offers.filter((o) => o.holdingId !== mine.id);
+  for (const k of ['price', 'down', 'debt', 'flow'] as const) mine[k] += h[k];
+  mine.share = shareOf(mine) + shareOf(h);
+  if (mine.share === 100) {
+    delete mine.share;
+    delete mine.deal;
+  }
+}
+
+function borrow(s: GameState, p: Player, sum: unknown): void {
+  const amount = int(sum, LOAN_STEP, 10_000_000);
+  if (amount % LOAN_STEP) fail('Сумма должна делиться на шаг кредита.');
+  if (amount > maxLoan(s, p)) fail('Банк столько не даст: платёж съест весь денежный поток.');
+  p.loan += amount;
+  pay(s, p, amount);
+  log(s, p, `берёт кредит ${M(amount)}`);
 }
 
 function closeAuction(s: GameState): void {
@@ -730,14 +841,32 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
         return;
       }
       if (card.type === 'asset') {
-        const down = downFor(s, p, card);
-        if (down > p.cash) fail('Не хватает на первый взнос.');
-        const flow = flowFor(p, card);
-        p.holdings.push({ id: `h${s.nextId++}`, cardId: card.id, kind: card.kind, title: card.title, price: card.price, down, debt: card.price - card.down, flow, units: card.units ?? 1 });
+        const partners = partnersIn(t.pool);
+        const share = 100 - takenShare(t.pool);
+        const own = holdingFor(s, p, card, `h${s.nextId}`, share);
+        if (own.down > p.cash) fail(partners.length ? 'Не хватает на вашу часть взноса.' : 'Не хватает на первый взнос.');
+        s.nextId++;
+        if (!partners.length) {
+          p.holdings.push(own);
+          p.stats.deals++;
+          pay(s, p, -own.down);
+          log(s, p, `покупает «${card.title}»: взнос ${M(own.down)}, поток ${M(own.flow)}`, 'good');
+          result(s, 'good', `Сделка закрыта. Взнос ${M(own.down)}, поток ${M(own.flow)} в месяц.`);
+          return settle(s, id);
+        }
+        const deal = `d${s.nextId++}`;
+        p.holdings.push({ ...own, deal });
         p.stats.deals++;
-        pay(s, p, -down);
-        log(s, p, `покупает «${card.title}»: взнос ${M(down)}, поток ${M(flow)}`, 'good');
-        result(s, 'good', `Сделка закрыта. Взнос ${M(down)}, поток ${M(flow)} в месяц.`);
+        pay(s, p, -own.down);
+        for (const [pid, part] of partners) {
+          const o = player(s, pid);
+          o.holdings.push({ ...holdingFor(s, o, card, `h${s.nextId++}`, part), down: t.pool!.paid[pid], deal });
+          o.stats.deals++;
+        }
+        const list = [[id, share] as const, ...partners].map(([pid, part]) => `${player(s, pid).name} ${part}%`).join(', ');
+        t.pool = null;
+        log(s, null, `«${card.title}» куплено вместе: ${list}`, 'good');
+        result(s, 'good', `Куплено вместе: ${list}.`);
         return settle(s, id);
       }
       if (card.type === 'gamble') {
@@ -761,8 +890,10 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       if (t.actor !== id) fail('Решение принимает другой игрок.');
       const card = cardById(t.card!.id);
       if (card.type === 'stock') fail('Нажмите «Готово».');
+      const back = partnersIn(t.pool).length > 0;
+      refundPool(s);
       log(s, p, `отказывается от сделки «${card.title}»`);
-      result(s, 'plain', 'Сделка уходит другим людям.');
+      result(s, 'plain', back ? 'Сделка не состоялась, взносы вернулись партнёрам.' : 'Сделка уходит другим людям.');
       return settle(s, id);
     }
 
@@ -771,6 +902,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       const card = cardById(t.card!.id);
       if (card.type !== 'asset') fail('На торги выставляют только имущество.');
       if (!mine || t.actor !== id || t.auctioned) fail('Торги уже прошли.');
+      if (partnersIn(t.pool).length) fail('Партнёры уже внесли деньги за эту сделку.');
       const min = int(a.min, 0, 1_000_000);
       const others = inValley(s).filter((o) => o.id !== id && o.cash >= Math.max(min, 1));
       if (others.length === 0) fail('Сейчас некому предложить сделку.');
@@ -791,6 +923,71 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       t.auction!.bids[id] = amount;
       t.pending = t.pending.filter((x) => x !== id);
       if (t.pending.length === 0) closeAuction(s);
+      return;
+    }
+
+    case 'invite': {
+      awaited('deal');
+      const card = cardById(t.card!.id);
+      if (card.type !== 'asset') return fail('Вместе покупают только имущество.');
+      if (t.actor !== id) fail('Решение принимает другой игрок.');
+      if (t.pool) fail('Партнёров по этой сделке вы уже звали.');
+      const keep = int(a.keep, SHARE_STEP, 100 - SHARE_STEP);
+      if (keep % SHARE_STEP) fail(`Доля должна делиться на ${SHARE_STEP}%.`);
+      if (!Array.isArray(a.to)) fail('Выберите партнёров.');
+      const guests = s.players.filter((o) => o.id !== id && a.to.includes(o.id) && canJoin(s, o, card));
+      if (guests.length === 0) fail('Выберите партнёров, которым хватит денег хотя бы на малую долю.');
+      t.pool = { invited: guests.map((o) => o.id), keep, shares: {}, paid: {} };
+      t.stage = 'partners';
+      t.pending = [...t.pool.invited];
+      log(s, p, `зовёт купить «${card.title}» вместе: ${guests.map((o) => o.name).join(', ')}`);
+      return;
+    }
+
+    case 'join': {
+      awaited('partners');
+      const pool = t.pool!;
+      const card = cardById(t.card!.id) as AssetCard;
+      const share = int(a.share, 0, 100);
+      const loan = a.loan === undefined ? 0 : int(a.loan, LOAN_STEP, 10_000_000);
+      if (share % SHARE_STEP) fail(`Доля должна делиться на ${SHARE_STEP}%.`);
+      if (share > freeShare(pool)) fail(`Осталось только ${freeShare(pool)}%.`);
+      if (share > 0) {
+        const down = downFor(s, p, card, share);
+        if (down > p.cash + loan) fail('Не хватает денег на эту долю.');
+        if (loan) borrow(s, p, loan);
+        pay(s, p, -down);
+        pool.paid[id] = down;
+        log(s, p, `берёт долю ${share}% и вносит ${M(down)}`, 'good');
+      } else log(s, p, 'отказывается от доли');
+      pool.shares[id] = share;
+      t.pending = t.pending.filter((x) => x !== id);
+      if (t.pending.length === 0 || freeShare(pool) < SHARE_STEP) closeInvite(s);
+      return;
+    }
+
+    case 'closeInvite':
+      if (t.stage !== 'partners' || t.actor !== id) fail('Сейчас это сделать нельзя.');
+      return closeInvite(s);
+
+    case 'vote': {
+      awaited('market');
+      const h = p.holdings.find((x) => x.deal && x.deal === a.deal) ?? fail('Это имущество уже не ваше.');
+      if (buyerPrice(s, p, h, marketEffect(s)!) === null) fail('Покупателю нужно другое.');
+      const votes = ((t.votes ??= {})[a.deal] ??= {});
+      const before = votes[id];
+      votes[id] = a.yes === true;
+      if (tally(s, a.deal).passed) {
+        const short = shortOf(s, a.deal);
+        if (short) {
+          if (before === undefined) delete votes[id];
+          else votes[id] = before;
+          fail(short.id === id ? 'Цена не покроет вашу часть долга.' : `Цена не покроет долг игрока ${short.name}, продать нельзя.`);
+        }
+        return sellShared(s, a.deal);
+      }
+      log(s, p, a.yes ? `за продажу «${h.title}», доля ${shareOf(h)}%` : `против продажи «${h.title}», доля ${shareOf(h)}%`);
+      if (!undecided(s, p)) settle(s, id);
       return;
     }
 
@@ -818,20 +1015,26 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       const h = p.holdings.find((x) => x.id === a.holdingId) ?? fail('Это имущество уже не ваше.');
       const price = buyerPrice(s, p, h, card.effect);
       if (price === null) return fail('Покупателю нужно другое.');
+      if (h.deal) fail('Общее имущество продают голосованием.');
       const net = price - h.debt;
       if (p.cash + net < 0) fail('Цена не покроет ипотеку за этот объект.');
-      p.holdings = p.holdings.filter((x) => x.id !== h.id);
-      s.offers = s.offers.filter((o) => o.holdingId !== h.id);
+      dropHolding(s, p, h);
       p.stats.earnedOnSales += net - h.down;
       pay(s, p, net);
       log(s, p, `продаёт «${h.title}» и получает ${M(net)}`, net >= h.down ? 'good' : 'bad');
-      if (!p.holdings.some((x) => buyerPrice(s, p, x, card.effect) !== null)) settle(s, id);
+      if (!undecided(s, p)) settle(s, id);
       return;
     }
 
     case 'done':
-      if (t.stage === 'market') awaited('market');
-      else {
+      if (t.stage === 'market') {
+        awaited('market');
+        // Кто закрыл карточку молча, тот против продажи общего имущества.
+        const effect = marketEffect(s)!;
+        for (const h of p.holdings) {
+          if (h.deal && buyerPrice(s, p, h, effect) !== null) ((t.votes ??= {})[h.deal] ??= {})[id] ??= false;
+        }
+      } else {
         awaited('deal');
         if (cardById(t.card!.id).type !== 'stock') fail('Сначала решите, что делать со сделкой.');
       }
@@ -944,15 +1147,8 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       return;
     }
 
-    case 'loan': {
-      const amount = int(a.amount, LOAN_STEP, 10_000_000);
-      if (amount % LOAN_STEP) fail('Сумма должна делиться на шаг кредита.');
-      if (amount > maxLoan(s, p)) fail('Банк столько не даст: платёж съест весь денежный поток.');
-      p.loan += amount;
-      pay(s, p, amount);
-      log(s, p, `берёт кредит ${M(amount)}`);
-      return;
-    }
+    case 'loan':
+      return borrow(s, p, a.amount);
 
     case 'repay': {
       if (p.track !== 'valley') fail('На плато долгов нет.');
@@ -996,10 +1192,9 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
     case 'dump': {
       if (p.cash >= 0) fail('Срочный выкуп доступен, только если вы в минусе.');
       const h = p.holdings.find((x) => x.id === a.holdingId) ?? fail('Это имущество уже не ваше.');
-      p.holdings = p.holdings.filter((x) => x.id !== h.id);
-      s.offers = s.offers.filter((o) => o.holdingId !== h.id);
+      dropHolding(s, p, h);
       pay(s, p, dumpPrice(h));
-      log(s, p, `срочно отдаёт банку «${h.title}» за ${M(dumpPrice(h))}`, 'bad');
+      log(s, p, `срочно отдаёт банку ${named(h)} за ${M(dumpPrice(h))}`, 'bad');
       return;
     }
 
@@ -1053,7 +1248,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       const price = int(a.price, 0, 10_000_000);
       s.offers = s.offers.filter((o) => o.holdingId !== h.id);
       s.offers.push({ id: `o${s.nextId++}`, from: id, to: to.id, holdingId: h.id, price });
-      log(s, p, `предлагает «${h.title}» игроку ${to.name} за ${M(price)}`);
+      log(s, p, `предлагает ${named(h)} игроку ${to.name} за ${M(price)}`);
       return;
     }
 
@@ -1073,13 +1268,14 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       const h = from.holdings.find((x) => x.id === o.holdingId) ?? fail('Предложение уже не действует.');
       if (o.price > p.cash) fail('Не хватает денег.');
       s.offers = s.offers.filter((x) => x.id !== o.id);
-      from.holdings = from.holdings.filter((x) => x.id !== h.id);
+      dropHolding(s, from, h);
       from.stats.earnedOnSales += o.price - h.down;
-      p.holdings.push({ ...h, down: o.price });
+      receive(s, p, { ...h, down: o.price });
       p.stats.deals++;
       pay(s, p, -o.price);
       pay(s, from, o.price);
-      log(s, p, `покупает «${h.title}» у игрока ${from.name} за ${M(o.price)}`, 'good');
+      log(s, p, `покупает ${named(h)} у игрока ${from.name} за ${M(o.price)}`, 'good');
+      recount(s);
       return;
     }
 
@@ -1177,7 +1373,7 @@ export function canChoose(p: Player, card: Extract<WantCard, { type: 'choice' }>
 export function waitingFor(s: GameState | PublicState): PlayerId[] {
   if (s.phase !== 'play') return [];
   const t = s.turn;
-  if (t.stage === 'deal' || t.stage === 'market' || t.stage === 'auction') return t.pending;
+  if (t.stage === 'deal' || t.stage === 'market' || t.stage === 'auction' || t.stage === 'partners') return t.pending;
   if (t.stage === 'end' || t.stage === 'roll') {
     const broke = s.players.filter((p) => !p.left && p.cash < 0).map((p) => p.id);
     if (broke.length) return broke;

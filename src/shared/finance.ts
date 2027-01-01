@@ -102,26 +102,38 @@ export function maxLoan(c: Climate, p: Player): number {
   return Math.max(0, Math.floor(cashflow / rate / LOAN_STEP) * LOAN_STEP);
 }
 
-/** Первый взнос по карточке для конкретного игрока. */
-export function downFor(c: Climate, p: Player, card: AssetCard): number {
+const part = (n: number, share: number) => Math.round((n * share) / 100);
+
+/** Первый взнос по карточке для конкретного игрока, целиком или за его долю. */
+export function downFor(c: Climate, p: Player, card: AssetCard, share = 100): number {
   const talks = hasSkill(p, 'talks') ? 0.9 : 1;
-  return round10(card.down * WEATHER[c.weather.now].down * talks);
+  return part(round10(card.down * WEATHER[c.weather.now].down * talks), share);
 }
 
 /** Сколько карточка будет приносить этому игроку. */
-export function flowFor(p: Player, card: AssetCard): number {
-  if (card.flow > 0 && ASSET_INFO[card.kind].group === 'business' && hasPerk(p, 'engineer')) return round10(card.flow * 1.2);
-  return card.flow;
+export function flowFor(p: Player, card: AssetCard, share = 100): number {
+  const perk = card.flow > 0 && ASSET_INFO[card.kind].group === 'business' && hasPerk(p, 'engineer');
+  return part(perk ? round10(card.flow * 1.2) : card.flow, share);
 }
 
-/** Цена, которую даёт покупатель с карточки рынка. null, если карточка не про это имущество. */
+/** Каким станет имущество, если игрок купит карточку целиком или в доле. */
+export function holdingFor(c: Climate, p: Player, card: AssetCard, id: string, share = 100): Holding {
+  const h: Holding = {
+    id, cardId: card.id, kind: card.kind, title: card.title, price: part(card.price, share), down: downFor(c, p, card, share),
+    debt: part(card.price - card.down, share), flow: flowFor(p, card, share), units: card.units ?? 1,
+  };
+  return share === 100 ? h : { ...h, share };
+}
+
+/** Сколько игрок получит от покупателя с карточки рынка за своё имущество или долю. null, если карточка не про него. */
 export function buyerPrice(c: Climate, p: Player, h: Holding, effect: MarketEffect): number | null {
+  const share = h.share ?? 100;
   let base: number;
   if (effect.do === 'buyer' && effect.kind === h.kind) base = effect.perUnit ? effect.offer * h.units : effect.offer;
-  else if (effect.do === 'premium' && effect.kind === h.kind) base = h.price * (1 + effect.pct / 100);
+  else if (effect.do === 'premium' && effect.kind === h.kind) base = ((h.price * 100) / share) * (1 + effect.pct / 100);
   else return null;
   const network = ASSET_INFO[h.kind].group === 'estate' && hasPerk(p, 'network') ? 1.1 : 1;
-  return round100(base * WEATHER[c.weather.now].buyers * network);
+  return part(round100(base * WEATHER[c.weather.now].buyers * network), share);
 }
 
 /** Срочный выкуп банком: половина первого взноса. */

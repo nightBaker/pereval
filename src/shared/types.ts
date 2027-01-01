@@ -33,6 +33,10 @@ export interface Holding {
   debt: number;
   flow: number;
   units: number;
+  /** Доля в процентах, если имущество купили вместе. Деньги выше посчитаны уже на эту долю. */
+  share?: number;
+  /** Номер общей покупки: одинаковый у всех партнёров. */
+  deal?: string;
 }
 
 export interface StockLot {
@@ -268,6 +272,7 @@ export type Stage =
   | 'pickCard'
   | 'deal'
   | 'auction'
+  | 'partners'
   | 'market'
   | 'want'
   | 'school'
@@ -286,6 +291,17 @@ export interface TurnResult {
   text: string;
 }
 
+/** Приглашение купить имущество вместе. */
+export interface Pool {
+  invited: PlayerId[];
+  /** Сколько процентов организатор в любом случае оставляет себе. */
+  keep: number;
+  /** Кто какую долю взял, 0 означает отказ. */
+  shares: Record<PlayerId, number>;
+  /** Уже внесённые деньги. Вернутся, если сделка не состоится. */
+  paid: Record<PlayerId, number>;
+}
+
 export interface Turn {
   no: number;
   player: PlayerId;
@@ -302,6 +318,10 @@ export interface Turn {
   auction: { min: number; bids: Record<PlayerId, number> } | null;
   /** Торги по этой карточке уже были, второй раз их не объявить. */
   auctioned: boolean;
+  /** Совместная покупка по этой карточке. */
+  pool?: Pool | null;
+  /** Голоса партнёров о продаже общего имущества: номер покупки, игрок, согласен ли. */
+  votes?: Record<string, Record<PlayerId, boolean>>;
   /** Бросок по рискованной карточке. */
   gamble: { die: number; won: boolean } | null;
   result: TurnResult | null;
@@ -401,6 +421,10 @@ export type Action =
   | { t: 'pass' }
   | { t: 'auction'; min: number }
   | { t: 'bid'; amount: number }
+  | { t: 'invite'; to: PlayerId[]; keep: number }
+  | { t: 'join'; share: number; loan?: number }
+  | { t: 'closeInvite' }
+  | { t: 'vote'; deal: string; yes: boolean }
   | { t: 'sellStock'; qty: number }
   | { t: 'sell'; holdingId: string }
   | { t: 'done' }

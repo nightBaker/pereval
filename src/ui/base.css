@@ -78,3 +78,11 @@ h1, h2, h3 { font-family: var(--head); font-weight: 800; line-height: 1.08; lett
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ── Доли партнёров ────────────────────────────────────────────────────────── */
+.shares { display: flex; height: 2em; border: .13em solid var(--ink); border-radius: .5em; overflow: hidden; background: #fff; }
+.shares span { display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--head); font-weight: 800; line-height: 1; white-space: nowrap; }
+.shares span + span { border-left: .13em solid var(--ink); }
+.shares .free { color: var(--ink); background: repeating-linear-gradient(135deg, #fff, #fff .4em, #dfe6d8 .4em, #dfe6d8 .8em); }
+.shares .piece { font-size: 1.35em; margin-right: .2em; }
+.shares .slim { font-size: .78em; }

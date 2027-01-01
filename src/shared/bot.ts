@@ -4,7 +4,8 @@ import { canChoose, diceOptions } from './engine.ts';
 import {
   bankRate, buyerPrice, donationFor, downFor, dumpPrice, finance, flowFor, insuranceFee, maxLoan, skillPrice, temptCost,
 } from './finance.ts';
-import type { Action, AssetCard, GameState, Player, PlayerId, SkillId } from './types.ts';
+import { SHARE_STEP, canJoin, freeShare, ownersOf, partnersIn, takenShare } from './partners.ts';
+import type { Action, AssetCard, GameState, MarketEffect, Player, PlayerId, SkillId } from './types.ts';
 
 /** Сколько занять, чтобы хватило на сумму. null, если банк столько не даст. */
 function loanToReach(s: GameState, p: Player, sum: number): number | null {
@@ -13,17 +14,41 @@ function loanToReach(s: GameState, p: Player, sum: number): number | null {
   return need <= maxLoan(s, p) ? need : null;
 }
 
+const tens = (n: number) => Math.max(0, Math.floor(n / SHARE_STEP) * SHARE_STEP);
+
+/** Какую долю игрок потянет на свои деньги, с небольшим запасом на жизнь. */
+function affordable(s: GameState, p: Player, card: AssetCard): number {
+  const spare = card.flow > 0 ? (p.cash - 300) * 0.85 : p.cash * 0.35;
+  return Math.min(100, tens((spare / Math.max(1, downFor(s, p, card))) * 100));
+}
+
+/** Хорошая ли это доля: доходная вещь или участок, который ждёт своего покупателя. */
+const worthSharing = (s: GameState, p: Player, card: AssetCard) => card.kind === 'land' || flowFor(p, card) / Math.max(1, downFor(s, p, card)) >= 0.025;
+
+/** Кого позвать в долю, если одному не потянуть. null, если денег не хватит и вместе. */
+function gather(s: GameState, p: Player, card: AssetCard): Action | null {
+  const own = Math.min(100 - SHARE_STEP, affordable(s, p, card));
+  if (own < SHARE_STEP || flowFor(p, card) <= 0 || !worthSharing(s, p, card)) return null;
+  const guests = s.players.filter((o) => o.id !== p.id && canJoin(s, o, card) && (!o.auto || affordable(s, o, card) >= SHARE_STEP));
+  const reach = guests.reduce((sum, o) => sum + affordable(s, o, card), own);
+  return reach >= 100 ? { t: 'invite', to: guests.map((o) => o.id), keep: own } : null;
+}
+
 /** Стоит ли брать имущество: доходность должна перекрывать цену кредита. */
-function worthBuying(s: GameState, p: Player, card: AssetCard): { ok: boolean; loan: number } {
-  const down = downFor(s, p, card);
+function worthBuying(s: GameState, p: Player, card: AssetCard, share = 100): { ok: boolean; loan: number } {
+  const down = downFor(s, p, card, share);
   const loan = loanToReach(s, p, down);
   if (loan === null) return { ok: false, loan: 0 };
-  const flow = flowFor(p, card);
+  const flow = flowFor(p, card, share);
   if (card.kind === 'land') return { ok: loan === 0 && p.cash > down * 1.6, loan };
   if (flow <= 0) return { ok: loan === 0 && p.cash > down * 3 && finance(s, p).cashflow > 400, loan };
   const extra = loan * Math.max(bankRate(s, p), 0.1);
   return { ok: flow / Math.max(1, down) >= 0.02 && flow > extra * 1.15, loan };
 }
+
+/** Не загонит ли продажа общего имущества кого-то из партнёров в минус. */
+const canSell = (s: GameState, deal: string, effect: MarketEffect) =>
+  ownersOf(s, deal).every(({ p, h }) => p.cash + (buyerPrice(s, p, h, effect) ?? 0) - h.debt >= 0);
 
 /**
  * Решение за бота или за игрока, который отошёл.
@@ -54,17 +79,24 @@ export function botAction(s: GameState, id: PlayerId): Action | null {
     return { t: 'bid', amount: yieldRate >= 0.03 && top >= Math.max(50, t.auction!.min) ? top : 0 };
   }
 
+  if (t.stage === 'partners' && t.pending.includes(id)) {
+    const card = cardById(t.card!.id) as AssetCard;
+    // Автопилот не связывает ушедшего игрока чужими планами.
+    const share = p.bot && worthSharing(s, p, card) ? Math.min(freeShare(t.pool!), affordable(s, p, card)) : 0;
+    return { t: 'join', share };
+  }
+
   if (t.stage === 'market' && t.pending.includes(id)) {
     const card = cardById(t.card!.id);
     if (card.type !== 'market' && card.type !== 'notice') return { t: 'done' };
     for (const h of p.holdings) {
       const price = buyerPrice(s, p, h, card.effect);
-      if (price === null) continue;
+      if (price === null || (h.deal && t.votes?.[h.deal]?.[id] !== undefined)) continue;
       const net = price - h.debt;
-      const profit = net - h.down;
-      if (profit <= 0) continue;
       // Продаём, если прибыль заменит поток этого объекта примерно на два с половиной года.
-      if (h.flow <= 0 || net / h.flow >= 42) return { t: 'sell', holdingId: h.id };
+      const sell = net > h.down && (h.flow <= 0 || net / h.flow >= 42);
+      if (h.deal) return { t: 'vote', deal: h.deal, yes: sell && canSell(s, h.deal, card.effect) };
+      if (sell) return { t: 'sell', holdingId: h.id };
     }
     return { t: 'done' };
   }
@@ -85,8 +117,14 @@ export function botAction(s: GameState, id: PlayerId): Action | null {
     }
     if (card.type === 'gamble') return p.cash > card.cost * 3 ? { t: 'buy' } : { t: 'pass' };
     if (card.type === 'asset') {
-      const v = worthBuying(s, p, card);
+      const shared = partnersIn(t.pool).length > 0;
+      const v = worthBuying(s, p, card, 100 - takenShare(t.pool));
       if (v.ok) return v.loan > 0 ? { t: 'loan', amount: v.loan } : { t: 'buy' };
+      if (shared) return { t: 'pass' };
+      if (p.bot && !t.pool) {
+        const call = gather(s, p, card);
+        if (call) return call;
+      }
       const canAuction = mine && t.actor === id && !t.auctioned && s.players.some((o) => o.id !== id && !o.left && o.track === 'valley' && o.cash >= downFor(s, o, card) + 50);
       return canAuction && card.flow > 0 ? { t: 'auction', min: 0 } : { t: 'pass' };
     }

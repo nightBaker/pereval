@@ -13,6 +13,9 @@ let bankrupt = 0;
 let stuck = 0;
 let actions = 0;
 let never = 0;
+let asked = 0;
+let together = 0;
+let soldTogether = 0;
 
 for (let g = 0; g < +games; g++) {
   const s = createGame('SIMU', g * 7919 + 13);
@@ -25,7 +28,15 @@ for (let g = 0; g < +games; g++) {
     for (const id of waitingFor(s)) {
       const a = botAction(s, id);
       if (!a) continue;
+      const shared = (a.t === 'buy' && Object.values(s.turn.pool?.shares ?? {}).some((x) => x > 0)) || a.t === 'vote';
+      const before = shared ? s.players.flatMap((p) => p.holdings).filter((h) => h.deal).length : 0;
       mutate(s, id, a);
+      if (a.t === 'invite') asked++;
+      if (shared) {
+        const after = s.players.flatMap((p) => p.holdings).filter((h) => h.deal).length;
+        if (after > before) together++;
+        else if (after < before) soldTogether++;
+      }
       actions++;
       acted = true;
       break;
@@ -54,6 +65,7 @@ console.log(`партий ${rounds.length}, зависло ${stuck}, дейст�
 console.log(`кругов до конца: 10% ${q(rounds, 0.1)}, медиана ${q(rounds, 0.5)}, 90% ${q(rounds, 0.9)}`);
 console.log(`ходов победителя на плато: медиана ${q(plateauTurns, 0.5)}, 90% ${q(plateauTurns, 0.9)}`);
 console.log(`банкротств на партию ${(bankrupt / +games).toFixed(2)}, не дошли до перевала ${((never / (+games * +seats)) * 100).toFixed(0)}%`);
+console.log(`на партию: приглашений в долю ${(asked / +games).toFixed(1)}, куплено вместе ${(together / +games).toFixed(1)}, продано голосованием ${(soldTogether / +games).toFixed(1)}`);
 for (const d of PROFESSIONS) {
   const n = plays.get(d.id) ?? 0;
   const c = cross.get(d.id) ?? [];

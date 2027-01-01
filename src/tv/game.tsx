@@ -3,13 +3,16 @@ import { ASSET_INFO, PEAK_COST, PLAYER_COLORS, WEATHER, peakById, professionById
 import { waitingFor } from '../shared/engine.ts';
 import { showCode } from '../net/secret.ts';
 import { finance } from '../shared/finance.ts';
-import type { Player, PublicState } from '../shared/types.ts';
+import { buyerPrice } from '../shared/finance.ts';
+import { cardById } from '../shared/cards.ts';
+import type { Holding, Player, PublicState } from '../shared/types.ts';
 import { CardSheet, SpaceSheet, spaceAt } from '../ui/card.tsx';
 import { Die } from '../ui/dice.tsx';
 import { clock, fill, money, percent, plural } from '../ui/format.ts';
 import { Bot, Building, Maximize, Piece, Volume2, VolumeX, WEATHER_ICONS, WifiOff } from '../ui/icons.tsx';
 import { useCountdown, type Banner, type MoneyPop, type Stage } from '../ui/playback.ts';
 import { Qr } from '../ui/qr.tsx';
+import { SharesBar, ownerSlices, poolSlices, voteText } from '../ui/shares.tsx';
 import type { Snapshot } from '../ui/socket.ts';
 import type { TvContext } from './app.tsx';
 import { Board, DECKS, Middle } from './board.tsx';
@@ -39,9 +42,12 @@ function prompt(s: PublicState): string {
     case 'pickCard':
       return 'Аналитика: выбирает одну сделку из двух';
     case 'deal':
+      if (t.pool && poolSlices(s).length > 1) return 'Решает, покупать ли вместе';
       return t.auctioned && t.actor !== t.player ? 'Решает, заключать ли выкупленную сделку' : 'Решает, что делать со сделкой';
     case 'auction':
       return 'Торги: ставки тайные, побеждает большая';
+    case 'partners':
+      return 'Зовёт партнёров в долю';
     case 'market':
       return 'Владельцы решают, продавать ли';
     case 'want':
@@ -78,6 +84,38 @@ function Waiting({ s }: { s: PublicState }) {
   );
 }
 
+/** Доли в сделке, которую собирают сейчас, или голоса о продаже общего имущества. */
+function Partners({ s }: { s: PublicState }) {
+  const t = s.turn;
+  if (t.pool && (t.stage === 'partners' || t.stage === 'deal')) {
+    const list = poolSlices(s);
+    if (t.stage === 'deal' && list.length < 2) return null;
+    return (
+      <div class="table-parts">
+        <SharesBar list={list} rest="Свободно" pieces />
+      </div>
+    );
+  }
+  const card = t.stage === 'market' && t.card ? cardById(t.card.id) : null;
+  if (card?.type !== 'market' && card?.type !== 'notice') return null;
+  const seen = new Map<string, Holding>();
+  for (const p of s.players) for (const h of p.holdings) if (!p.left && h.deal && !seen.has(h.deal) && buyerPrice(s, p, h, card.effect) !== null) seen.set(h.deal, h);
+  const list = [...seen].slice(0, 2);
+  if (!list.length) return null;
+  return (
+    <div class="table-parts">
+      {list.map(([deal, h]) => (
+        <div key={deal}>
+          <p>
+            <b>{h.title}.</b> {voteText(s, deal)}
+          </p>
+          <SharesBar list={ownerSlices(s, deal)} rest="У банка" pieces />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Карточка всегда помещается в середину доски: если текста много, она вся становится мельче. */
 function useFit(key: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -99,8 +137,8 @@ function Table({ s }: { s: PublicState }) {
   const p = byId(s, t.player);
   const actor = byId(s, t.actor) ?? p;
   const broke = s.players.find((x) => !x.left && x.cash < 0);
-  const several = !!broke || t.stage === 'market' || t.stage === 'auction' || (t.stage === 'deal' && t.pending.length > 1);
-  const ref = useFit(`${t.no}${t.stage}${t.card?.id ?? ''}${t.actor}${t.result?.text ?? ''}${several ? waitingFor(s).length : 0}`);
+  const several = !!broke || t.stage === 'market' || t.stage === 'auction' || t.stage === 'partners' || (t.stage === 'deal' && t.pending.length > 1);
+  const ref = useFit(`${t.no}${t.stage}${t.card?.id ?? ''}${t.actor}${t.result?.text ?? ''}${t.pool ? t.stage : ''}${several ? waitingFor(s).length : 0}`);
 
   const sheet = t.card ? (
     <CardSheet id={t.card.id} deck={t.card.deck} s={s} p={actor} />
@@ -133,6 +171,7 @@ function Table({ s }: { s: PublicState }) {
         sheet
       )}
       {t.card && t.result && <div class={`table-result ${t.result.tone}`}>{fill(t.result.text, currency)}</div>}
+      <Partners s={s} />
       {several && <Waiting s={s} />}
     </div>
   );
@@ -202,7 +241,7 @@ function Weather({ s }: { s: PublicState }) {
 
 /** Имущество игрока: домики за недвижимость, конторы за бизнес и проекты, как на настоящей доске. */
 function Estate({ p }: { p: Player }) {
-  const all = p.plateau ? p.plateau.projects.map((x) => ({ id: x.id, group: 'business' as const })) : p.holdings.map((h) => ({ id: h.id, group: ASSET_INFO[h.kind].group }));
+  const all = p.plateau ? p.plateau.projects.map((x) => ({ id: x.id, group: 'business' as const, part: false })) : p.holdings.map((h) => ({ id: h.id, group: ASSET_INFO[h.kind].group, part: !!h.share }));
   const shares = !p.plateau && Object.keys(p.stocks).length > 0;
   const list = all.slice(0, shares ? 5 : 8);
   if (p.left) return <span class="estate" />;
@@ -210,7 +249,7 @@ function Estate({ p }: { p: Player }) {
   return (
     <span class="estate">
       {list.map((h) => (
-        <Building key={h.id} group={h.group} />
+        <Building key={h.id} group={h.group} part={h.part} />
       ))}
       {all.length > list.length && <b>+{all.length - list.length}</b>}
       {shares && <em>акции</em>}

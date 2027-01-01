@@ -85,14 +85,13 @@ export function Mark({ class: cls }: { class?: string }) {
 }
 
 /** Домик за недвижимость и контора за бизнес: стоят рядом с именем владельца. */
-export function Building({ group }: { group: 'estate' | 'business' }) {
-  return group === 'estate' ? (
-    <svg class="building" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2 11.500L12 3l10 8.500V21H2z" fill="#1F8A55" stroke="#14201A" stroke-width="2" stroke-linejoin="round" />
-    </svg>
-  ) : (
-    <svg class="building" viewBox="0 0 30 24" aria-hidden="true">
-      <path d="M2 9l7-5h12l7 5v12H2z" fill="#C8202F" stroke="#14201A" stroke-width="2" stroke-linejoin="round" />
+export function Building({ group, part }: { group: 'estate' | 'business'; part?: boolean }) {
+  const [width, whole, half, fill] = group === 'estate' ? [24, 'M2 11.5L12 3l10 8.5V21H2z', 'M12 3v18H2v-9.5z', '#1F8A55'] : [30, 'M2 9l7-5h12l7 5v12H2z', 'M15 4v17H2V9l7-5z', '#C8202F'];
+  return (
+    <svg class="building" viewBox={`0 0 ${width} 24`} aria-hidden="true">
+      <path d={whole} fill={part ? '#fff' : fill} />
+      {part && <path d={half} fill={fill} />}
+      <path d={whole} fill="none" stroke="#14201A" stroke-width="2" stroke-linejoin="round" />
     </svg>
   );
 }

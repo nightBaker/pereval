@@ -206,3 +206,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 .signs li { display: flex; padding: 7px 0; font-size: 15px; line-height: 1.4; }
 .signs svg { margin-right: 12px; }
 .signs b { font-weight: 600; }
+
+/* ── Партнёры ──────────────────────────────────────────────────────────────── */
+.part { display: flex; align-items: center; min-height: 42px; padding: 4px 0; font-size: 15px; border-top: 1px solid var(--hair); }
+.shares + .part { border-top: 0; margin-top: 6px; }
+.part .piece { font-size: 30px; margin-right: 10px; }
+.part > span:nth-child(2) { flex: 1; min-width: 0; }
+.part b { font-weight: 600; }
+.part small { font-size: 14px; color: var(--ink-2); }
+.part + .box-note, .stepper + .box-note, .shares-note { margin-top: 8px; }
+.shares + .line { border-top: 0; margin-top: 6px; }
+.box .vote { margin-top: 10px; }
+.shares-note + .line { border-top: 0; }

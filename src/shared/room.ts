@@ -2,6 +2,7 @@ import { botAction } from './bot.ts';
 import {
   GameError, addPlayer, apply, cleanName, createGame, player, publicView, rematch, removePlayer, startGame, timeUp, updateProfile, updateSettings, waitingFor,
 } from './engine.ts';
+import { takenShare } from './partners.ts';
 import type { ClientMessage, RoomInfo, ServerMessage } from './protocol.ts';
 import type { GameEvent, GameState, PlayerId } from './types.ts';
 
@@ -340,7 +341,8 @@ export class Room {
     this.touched = Date.now();
     this.state.version++;
     const t = this.state.turn;
-    const stamp = `${this.state.phase}:${t.no}:${t.stage}:${t.card?.id ?? ''}:${t.actor}`;
+    // Ушёл партнёр: доля и взнос организатора выросли, старая кнопка «Купить» уже не подходит.
+    const stamp = `${this.state.phase}:${t.no}:${t.stage}:${t.card?.id ?? ''}:${t.actor}:${t.stage === 'deal' ? takenShare(t.pool) : ''}`;
     if (stamp !== this.stageStamp) {
       this.stageStamp = stamp;
       this.turnVersion = this.state.version;

@@ -256,3 +256,9 @@ html, body { height: 100%; overflow: hidden; background: var(--felt-deep); }
 .awards b { font-size: 2.7rem; font-weight: 600; }
 .awards span { color: var(--ink-2); }
 .finish-again { position: absolute; right: 9.4rem; top: 8.6rem; }
+
+/* ── Партнёры ──────────────────────────────────────────────────────────────── */
+.table-parts { background: var(--paper); border: .13em solid var(--ink); border-radius: .5em; padding: .55em .7em .6em; margin-top: .45em; }
+.table-parts p { line-height: 1.25; margin-bottom: .35em; }
+.table-parts p b { font-weight: 600; }
+.table-parts > div + div { margin-top: .5em; }

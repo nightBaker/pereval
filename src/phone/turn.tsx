@@ -4,14 +4,16 @@ import { cardById } from '../shared/cards.ts';
 import { ASSET_INFO, LOAN_STEP, MAX_WILL, PEAK_COST, SKILLS, SKILL_IDS, TICKERS, TICKER_IDS, peakById } from '../shared/data.ts';
 import { canChoose, diceOptions, waitingFor } from '../shared/engine.ts';
 import {
-  buyerPrice, creditPayment, donationFor, downFor, dumpPrice, dumpStockPrice, finance, flowFor, maxLoan, plateauIncome, rescueValue, skillPrice, temptCost,
+  buyerPrice, creditPayment, donationFor, downFor, dumpPrice, dumpStockPrice, finance, holdingFor, maxLoan, plateauIncome, rescueValue, skillPrice, temptCost,
 } from '../shared/finance.ts';
-import type { AssetCard, GambleCard, Player, ProjectCard, StockCard } from '../shared/types.ts';
+import { SHARE_STEP, canJoin, freeShare, ownersOf, partnersIn, shareOf, takenShare, tally } from '../shared/partners.ts';
+import type { AssetCard, GambleCard, Holding, MarketEffect, Player, ProjectCard, StockCard } from '../shared/types.ts';
 import { CardSheet, DECK_LOOK, SpaceSheet, eventValue, optionValue, peakSpaceOf, rateText, spaceAt } from '../ui/card.tsx';
 import { Die } from '../ui/dice.tsx';
 import { percent, plural } from '../ui/format.ts';
 import { Piece } from '../ui/icons.tsx';
 import type { DiceShow } from '../ui/playback.ts';
+import { SharesBar, ownerSlices, poolSlices, voteText } from '../ui/shares.tsx';
 import type { Ctx } from './context.ts';
 import { Change, Line, Meter, Stepper, WillPips } from './parts.tsx';
 
@@ -59,6 +61,7 @@ export function TurnScreen({ ctx, dice, walking }: { ctx: Ctx; dice: DiceShow | 
   const mine = t.player === me.id;
   const key = `${t.no}${t.stage}${t.card?.id ?? ''}${t.actor}`;
 
+  if (t.stage === 'partners' && t.actor === me.id && !me.auto) return <Gathering ctx={ctx} />;
   if (!asked) return <Watch ctx={ctx} />;
   switch (t.stage) {
     case 'roll':
@@ -76,6 +79,8 @@ export function TurnScreen({ ctx, dice, walking }: { ctx: Ctx; dice: DiceShow | 
     }
     case 'auction':
       return <Bid key={key} ctx={ctx} />;
+    case 'partners':
+      return <JoinDeal key={key} ctx={ctx} />;
     case 'market':
       return <Market ctx={ctx} />;
     case 'want':
@@ -299,19 +304,18 @@ function AssetDeal({ ctx, card }: { ctx: Ctx; card: AssetCard }) {
   const { s, me, act, $ } = ctx;
   const t = s.turn;
   const [selling, setSelling] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [min, setMin] = useState(100);
-  const down = downFor(s, me, card);
-  const flow = flowFor(me, card);
+  const shared = partnersIn(t.pool).length > 0;
+  const share = 100 - takenShare(t.pool);
+  const down = downFor(s, me, card, share);
   const loan = loanFor(me, down);
   const allowed = loan <= maxLoan(s, me);
-  const now = finance(s, me);
-  const then = finance(s, {
-    ...me, cash: me.cash + loan - down, loan: me.loan + loan,
-    holdings: [...me.holdings, { id: 'x', cardId: card.id, kind: card.kind, title: card.title, price: card.price, down, debt: card.price - card.down, flow, units: card.units ?? 1 }],
-  });
+  const canInvite = !t.pool && s.players.some((p) => p.id !== me.id && canJoin(s, p, card));
   const rivals = s.players.filter((p) => p.id !== me.id && !p.left && p.track === 'valley' && p.cash > 0);
-  const canAuction = t.player === me.id && t.actor === me.id && !t.auctioned && rivals.length > 0;
+  const canAuction = t.player === me.id && t.actor === me.id && !t.auctioned && !shared && rivals.length > 0;
 
+  if (inviting) return <Invite ctx={ctx} card={card} onBack={() => setInviting(false)} />;
   if (selling) {
     return (
       <Screen
@@ -340,7 +344,7 @@ function AssetDeal({ ctx, card }: { ctx: Ctx; card: AssetCard }) {
         <>
           {loan === 0 ? (
             <button class="btn" onClick={() => act({ t: 'buy' })}>
-              Купить за {$(down)}
+              {shared ? `Купить вместе, с вас ${$(down)}` : `Купить за ${$(down)}`}
             </button>
           ) : allowed ? (
             <button class="btn" onClick={() => act({ t: 'loan', amount: loan }, { t: 'buy' })}>
@@ -348,6 +352,11 @@ function AssetDeal({ ctx, card }: { ctx: Ctx; card: AssetCard }) {
             </button>
           ) : (
             <p class="why">Не хватает {$(down - me.cash)}, и банк столько не даст.</p>
+          )}
+          {canInvite && (
+            <button class="btn second" onClick={() => setInviting(true)}>
+              Купить вместе с партнёрами
+            </button>
           )}
           <div class="btn-row">
             {canAuction && (
@@ -362,18 +371,179 @@ function AssetDeal({ ctx, card }: { ctx: Ctx; card: AssetCard }) {
         </>
       }
     >
-      <CardSheet id={card.id} deck={t.card!.deck} s={s} p={me} />
-      {(loan === 0 || allowed) && (
+      {shared ? (
         <section class="box">
-          <h3>Если купить</h3>
-          {loan > 0 && <Line title={`Кредит ${$(loan)}`} value={`${$(-(then.expenses - now.expenses))} в месяц`} tone="bad" />}
-          <Change title="Денежный поток" from={$(now.cashflow)} to={$(then.cashflow)} good={then.cashflow === now.cashflow ? null : then.cashflow > now.cashflow} />
-          <Change title="Свобода" from={percent(now.freedom)} to={percent(then.freedom)} good={then.freedom === now.freedom ? null : then.freedom > now.freedom} />
-          <Line title="Останется денег" value={$(me.cash + loan - down)} />
-          {flow > 0 && <Line title="Взнос вернётся" value={`за ${Math.ceil(down / flow)} мес.`} />}
+          <h3>Партнёры собрались</h3>
+          <Parts ctx={ctx} />
+          <p class="box-note">Они уже внесли свои части. Если откажетесь, деньги к ним вернутся.</p>
         </section>
+      ) : (
+        t.pool && <p class="tip">Никто не вошёл в долю. Можно купить одному.</p>
       )}
+      <CardSheet id={card.id} deck={t.card!.deck} s={s} p={me} />
+      {(loan === 0 || allowed) && <IfBought ctx={ctx} card={card} share={share} loan={loan} />}
       {card.kind === 'land' && <p class="tip">Участок не приносит дохода. Его покупают, чтобы дождаться покупателя с большой надбавкой.</p>}
+    </Screen>
+  );
+}
+
+/** Что изменится, если купить имущество целиком или свою долю. */
+function IfBought({ ctx, card, share, loan }: { ctx: Ctx; card: AssetCard; share: number; loan: number }) {
+  const { s, me, $ } = ctx;
+  const h = holdingFor(s, me, card, 'new', share);
+  const now = finance(s, me);
+  const then = finance(s, { ...me, cash: me.cash + loan - h.down, loan: me.loan + loan, holdings: [...me.holdings, h] });
+  return (
+    <section class="box">
+      <h3>{share === 100 ? 'Если купить' : `Ваша доля ${share}%`}</h3>
+      {share < 100 && <Line title="Ваш взнос" value={$(h.down)} strong />}
+      {loan > 0 && <Line title={`Кредит ${$(loan)}`} value={`${$(-(then.expenses - now.expenses))} в месяц`} tone="bad" />}
+      <Change title="Денежный поток" from={$(now.cashflow)} to={$(then.cashflow)} good={then.cashflow === now.cashflow ? null : then.cashflow > now.cashflow} />
+      <Change title="Свобода" from={percent(now.freedom)} to={percent(then.freedom)} good={then.freedom === now.freedom ? null : then.freedom > now.freedom} />
+      <Line title="Останется денег" value={$(me.cash + loan - h.down)} />
+      {h.flow > 0 && <Line title="Взнос вернётся" value={`за ${Math.ceil(h.down / h.flow)} мес.`} />}
+    </section>
+  );
+}
+
+// ─── Покупка вместе ──────────────────────────────────────────────────────────
+
+/** Кто сколько взял в открытой сделке. */
+function Parts({ ctx }: { ctx: Ctx }) {
+  const { s, me } = ctx;
+  const pool = s.turn.pool!;
+  const choosing = s.turn.stage === 'partners';
+  const list = poolSlices(s);
+  return (
+    <>
+      <SharesBar list={list} rest="Свободно" />
+      {list.map(({ p, share }, i) => (
+        <div key={p.id} class="part">
+          <Piece color={p.color} />
+          <span>{p.id === me.id ? 'Вы' : p.name}</span>
+          <b>{i === 0 && choosing ? `от ${share}%` : `${share}%`}</b>
+        </div>
+      ))}
+      {choosing &&
+        pool.invited.filter((id) => !pool.shares[id]).map((id) => {
+          const p = s.players.find((x) => x.id === id)!;
+          return (
+            <div key={id} class="part">
+              <Piece color={p.color} />
+              <span>{id === me.id ? 'Вы' : p.name}</span>
+              <small>{p.left ? 'вышел из игры' : pool.shares[id] === 0 ? 'отказ' : 'выбирает долю'}</small>
+            </div>
+          );
+        })}
+    </>
+  );
+}
+
+function Invite({ ctx, card, onBack }: { ctx: Ctx; card: AssetCard; onBack: () => void }) {
+  const { s, me, act, $ } = ctx;
+  const guests = s.players.filter((p) => p.id !== me.id && canJoin(s, p, card));
+  const [out, setOut] = useState<string[]>([]);
+  const own = Math.floor((me.cash / Math.max(1, downFor(s, me, card))) * SHARE_STEP) * SHARE_STEP;
+  const [keep, setKeep] = useState(Math.max(SHARE_STEP, Math.min(50, own)));
+  const to = guests.filter((p) => !out.includes(p.id)).map((p) => p.id);
+  const down = downFor(s, me, card, keep);
+  return (
+    <Screen
+      actions={
+        <>
+          <button class="btn" disabled={to.length === 0} onClick={() => act({ t: 'invite', to, keep })}>
+            {to.length ? 'Позвать в долю' : 'Выберите партнёров'}
+          </button>
+          <button class="btn second" onClick={onBack}>
+            Назад
+          </button>
+        </>
+      }
+    >
+      <Notice title="Купить вместе">{`Взнос ${$(downFor(s, me, card))} за «${card.title}» разделится по долям. Доход и деньги от продажи тоже.`}</Notice>
+      <section class="box">
+        <h3>Кого позвать</h3>
+        <div class="chips">
+          {guests.map((p) => (
+            <button key={p.id} class={out.includes(p.id) ? '' : 'on'} aria-pressed={!out.includes(p.id)} onClick={() => setOut(out.includes(p.id) ? out.filter((x) => x !== p.id) : [...out, p.id])}>
+              {p.name}
+            </button>
+          ))}
+        </div>
+      </section>
+      <section class="box">
+        <h3>Себе оставлю не меньше</h3>
+        <Stepper label="Ваша доля" value={keep} min={SHARE_STEP} max={100 - SHARE_STEP} step={SHARE_STEP} onChange={setKeep} format={(n) => `${n}%`} />
+        <Line title={`Ваш взнос за ${keep}%`} value={$(down)} tone={down > me.cash ? 'bad' : undefined} note={down > me.cash ? 'Понадобится кредит' : undefined} />
+        <Line title="Партнёры могут взять" value={`до ${100 - keep}%`} note="Что не возьмут, останется за вами" />
+      </section>
+    </Screen>
+  );
+}
+
+/** Организатор ждёт, пока партнёры выберут доли. */
+function Gathering({ ctx }: { ctx: Ctx }) {
+  const { s, me, act } = ctx;
+  const t = s.turn;
+  return (
+    <Screen
+      actions={
+        <button class="btn second" onClick={() => act({ t: 'closeInvite' })}>
+          Не ждать остальных
+        </button>
+      }
+    >
+      <Notice title="Партнёры выбирают доли">Когда все ответят, вы решите, покупать ли.</Notice>
+      <section class="box">
+        <h3>Кто в доле</h3>
+        <Parts ctx={ctx} />
+      </section>
+      <CardSheet id={t.card!.id} deck={t.card!.deck} s={s} p={me} />
+    </Screen>
+  );
+}
+
+function JoinDeal({ ctx }: { ctx: Ctx }) {
+  const { s, me, act, $ } = ctx;
+  const t = s.turn;
+  const pool = t.pool!;
+  const card = cardById(t.card!.id) as AssetCard;
+  const host = s.players.find((p) => p.id === t.actor)!;
+  const free = freeShare(pool);
+  const bank = maxLoan(s, me);
+  // Больше, чем потянут деньги и кредит, не предлагаем.
+  let max = free;
+  while (max > SHARE_STEP && loanFor(me, downFor(s, me, card, max)) > bank) max -= SHARE_STEP;
+  const [picked, setShare] = useState(Math.min(max, 30));
+  const share = Math.max(SHARE_STEP, Math.min(max, picked));
+  const down = downFor(s, me, card, share);
+  const loan = loanFor(me, down);
+  const possible = loan <= bank;
+  return (
+    <Screen
+      actions={
+        <>
+          <button class="btn" disabled={!possible} onClick={() => act(loan ? { t: 'join', share, loan } : { t: 'join', share })}>
+            {!possible ? 'На долю не хватает денег' : loan ? `Кредит ${$(loan)} и доля ${share}%` : `Взять ${share}% за ${$(down)}`}
+          </button>
+          <button class="btn second" onClick={() => act({ t: 'join', share: 0 })}>
+            Отказаться
+          </button>
+        </>
+      }
+    >
+      <Notice title={`${host.name} зовёт в долю`}>{`«${card.title}». Взнос, доход и деньги от продажи делятся по долям.`}</Notice>
+      <section class="box">
+        <h3>Какую долю возьмёте</h3>
+        <Stepper label="Ваша доля" value={share} min={SHARE_STEP} max={Math.max(SHARE_STEP, max)} step={SHARE_STEP} onChange={setShare} format={(n) => `${n}%`} />
+        <p class="box-note">{max < free ? `Свободно ${free}%, вам по силам ${max}%.` : `Свободно ${free}%.`}</p>
+      </section>
+      {possible && <IfBought ctx={ctx} card={card} share={share} loan={loan} />}
+      <CardSheet id={card.id} deck={t.card!.deck} s={s} p={me} />
+      <section class="box">
+        <h3>Кто в доле</h3>
+        <Parts ctx={ctx} />
+      </section>
     </Screen>
   );
 }
@@ -553,6 +723,7 @@ function Market({ ctx }: { ctx: Ctx }) {
     >
       <CardSheet id={card.id} deck={s.turn.card!.deck} s={s} p={me} />
       {list.map(({ h, price, net }) => {
+        if (h.deal) return <VoteBox key={h.id} ctx={ctx} h={h} price={price} effect={card.effect} />;
         const profit = net - h.down;
         return (
           <section key={h.id} class="box">
@@ -569,6 +740,40 @@ function Market({ ctx }: { ctx: Ctx }) {
         );
       })}
     </Screen>
+  );
+}
+
+/** Общее имущество: продать его можно, только если согласны владельцы больше чем половины долей. */
+function VoteBox({ ctx, h, price, effect }: { ctx: Ctx; h: Holding; price: number; effect: MarketEffect }) {
+  const { s, me, act, $ } = ctx;
+  const deal = h.deal!;
+  const net = price - h.debt;
+  const profit = net - h.down;
+  const mine = s.turn.votes?.[deal]?.[me.id];
+  const v = tally(s, deal);
+  const decides = (v.yes + (mine === true ? 0 : shareOf(h))) * 2 > v.total;
+  // Продажа не должна загонять в минус никого из партнёров.
+  const short = ownersOf(s, deal).find(({ p, h: part }) => p.cash + (buyerPrice(s, p, part, effect) ?? 0) - part.debt < 0)?.p;
+  return (
+    <section class="box">
+      <h3>{h.title}</h3>
+      <SharesBar list={ownerSlices(s, deal)} rest="У банка" />
+      <p class="box-note shares-note">{voteText(s, deal)}</p>
+      <Line title={`Цена за вашу долю ${shareOf(h)}%`} value={$(price)} />
+      {h.debt > 0 && <Line title="Закрыть вашу часть долга" value={$(-h.debt)} />}
+      <Line title="Получите" value={$(net)} strong />
+      <Line title={profit >= 0 ? 'Прибыль к взносу' : 'Убыток к взносу'} value={$(profit, true)} tone={profit >= 0 ? 'good' : 'bad'} />
+      {h.flow !== 0 && <Line title={h.flow > 0 ? 'Потеряете поток' : 'Уйдёт расход'} value={`${$(-h.flow, true)} в месяц`} tone={h.flow > 0 ? 'bad' : 'good'} />}
+      {short && decides && <p class="box-note">{short.id === me.id ? 'Цена не покроет вашу часть долга.' : `Цена не покроет долг игрока ${short.name}, продать нельзя.`}</p>}
+      <div class="btn-row vote">
+        <button class={`btn ${mine === true ? 'second' : ''}`} disabled={mine === true || (!!short && decides)} onClick={() => act({ t: 'vote', deal, yes: true })}>
+          {mine === true ? 'Вы за' : decides ? 'Продать' : 'За продажу'}
+        </button>
+        <button class="btn second" disabled={mine === false} onClick={() => act({ t: 'vote', deal, yes: false })}>
+          {mine === false ? 'Вы против' : 'Против'}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -828,7 +1033,7 @@ function Rescue({ ctx }: { ctx: Ctx }) {
       </div>
       {me.holdings.map((h) => (
         <section key={h.id} class="box">
-          <h3>{h.title}</h3>
+          <h3>{h.title}{h.deal ? `, доля ${shareOf(h)}%` : ''}</h3>
           <Line title="Банк заплатит" value={$(dumpPrice(h))} note={`Потеряете поток ${$(h.flow)} в месяц`} />
           <button class="btn second" onClick={() => act({ t: 'dump', holdingId: h.id })}>
             Отдать банку
@@ -872,13 +1077,14 @@ function OfferIn({ ctx, id }: { ctx: Ctx; id: string }) {
         </>
       }
     >
-      <Notice title={`${from.name} предлагает купить`}>{h.title}</Notice>
+      <Notice title={`${from.name} предлагает купить${h.deal ? ` долю ${shareOf(h)}%` : ''}`}>{h.title}</Notice>
       <section class="box">
         <h3>{ASSET_INFO[h.kind].one}</h3>
+        {h.deal && <SharesBar list={ownerSlices(s, h.deal)} rest="У банка" />}
         <Line title="Цена для вас" value={$(o.price)} strong />
         <Line title="Поток в месяц" value={$(h.flow, true)} tone={h.flow >= 0 ? 'good' : 'bad'} />
-        {h.debt > 0 && <Line title="Долг по объекту перейдёт вам" value={$(h.debt)} />}
-        <Line title="Стоимость объекта" value={$(h.price)} />
+        {h.debt > 0 && <Line title={h.deal ? 'Часть долга перейдёт вам' : 'Долг по объекту перейдёт вам'} value={$(h.debt)} />}
+        <Line title={h.deal ? 'Стоимость доли' : 'Стоимость объекта'} value={$(h.price)} />
       </section>
     </Screen>
   );

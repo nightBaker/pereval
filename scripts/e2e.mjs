@@ -130,6 +130,8 @@ await tv.waitForSelector('.game');
 const STAGE = () => {
   const s = document.querySelector('.p-main');
   if (!s) return '';
+  if (s.querySelector('.vote')) return 'голосование';
+  if (/Партнёры собрались/.test(s.textContent)) return 'Партнёры собрались';
   const a = document.querySelector('.p-actions');
   return `${s.querySelector('.sheet-head')?.textContent ?? ''}|${s.querySelector('h2')?.textContent ?? ''}|${a?.textContent ?? ''}`;
 };
@@ -138,13 +140,13 @@ let clicks = 0;
 let idle = 0;
 let reloads = 0;
 const started = Date.now();
-const names = { Завершить: 'end', 'Бросить': 'roll', 'Малая сделка': 'deck', 'Взять эту': 'pick', Устоять: 'tempt', Заплатить: 'accident', Пропустить: 'school', 'Просто отдохнуть': 'rest', 'Не участвовать': 'bid', 'Больше ничего': 'market', Готово: 'stock', 'На торги': 'asset', Отказаться: 'deal', Вложить: 'project', 'Пройти перевал': 'cross', Покорить: 'peak', Начать: 'rescue' };
+const names = { голосование: 'vote', 'Партнёры выбирают': 'gather', 'зовёт в долю': 'join', 'Позвать в долю': 'invite', 'Партнёры собрались': 'together', Завершить: 'end', 'Бросить': 'roll', 'Малая сделка': 'deck', 'Взять эту': 'pick', Устоять: 'tempt', Заплатить: 'accident', Пропустить: 'school', 'Просто отдохнуть': 'rest', 'Не участвовать': 'bid', 'Больше ничего': 'market', Готово: 'stock', 'На торги': 'asset', Отказаться: 'deal', Вложить: 'project', 'Пройти перевал': 'cross', Покорить: 'peak', Начать: 'rescue' };
 
 while (Date.now() - started < 9 * 60_000) {
   if (await tv.$('.finish')) break;
   let did = false;
   for (const p of phones) {
-    const buttons = await p.page.$$eval('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .cards .btn:not([disabled])', (list) => list.map((b) => b.textContent.trim()));
+    const buttons = await p.page.$$eval('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .vote .btn:not([disabled]), .cards .btn:not([disabled])', (list) => list.map((b) => b.textContent.trim()));
     if (!buttons.length) continue;
     const state = await p.page.evaluate(STAGE);
     const kind = Object.entries(names).find(([k]) => state.includes(k))?.[1] ?? 'other';
@@ -162,8 +164,11 @@ while (Date.now() - started < 9 * 60_000) {
     const want = (t) => buttons.findIndex((b) => b.startsWith(t));
     let i = [want('Покорить'), want('Пройти перевал'), want('Продать'), want('Взять кредит')].find((k) => k >= 0) ?? -1;
     if (i < 0) i = want('Купить') >= 0 && rnd() < 0.85 ? want('Купить') : want('Вложить') >= 0 && rnd() < 0.5 ? want('Вложить') : Math.floor(rnd() * buttons.length);
+    if (want('Купить вместе с') >= 0 && rnd() < 0.5) i = want('Купить вместе с');
+    if (want('Позвать') >= 0) i = want('Позвать');
+    if (want('За продажу') >= 0 && rnd() < 0.7) i = want('За продажу');
     if (buttons[i].startsWith('Купить') && buttons.includes('Готово') && rnd() < 0.5) i = buttons.indexOf('Готово');
-    const all = await p.page.$$('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .cards .btn:not([disabled])');
+    const all = await p.page.$$('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .vote .btn:not([disabled]), .cards .btn:not([disabled])');
     try {
       await all[i]?.click({ timeout: 800 });
       clicks++;

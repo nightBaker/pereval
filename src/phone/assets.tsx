@@ -1,7 +1,9 @@
 import { useState } from 'preact/hooks';
 import { ASSET_INFO, MAX_WILL, SKILLS, TICKERS, TICKER_IDS, peakById, professionById } from '../shared/data.ts';
 import type { Holding } from '../shared/types.ts';
+import { shareOf } from '../shared/partners.ts';
 import { ASSET_ICONS, PROFESSION_ICONS } from '../ui/icons.tsx';
+import { SharesBar, ownerSlices } from '../ui/shares.tsx';
 import type { Ctx } from './context.ts';
 import { Line, Stepper, WillPips } from './parts.tsx';
 
@@ -81,11 +83,20 @@ function HoldingBox({ ctx, h }: { ctx: Ctx; h: Holding }) {
   const offer = s.offers.find((o) => o.holdingId === h.id);
   const others = s.players.filter((p) => p.id !== me.id && !p.left && p.track === 'valley');
   const Icon = ASSET_ICONS[h.kind];
+  const partners = h.deal ? ownerSlices(s, h.deal).filter((x) => x.p.id !== me.id) : [];
   return (
     <section class="box">
       <h3 class="with-icon">
         <Icon size={24} /> {h.title}
       </h3>
+      {h.deal && (
+        <>
+          <SharesBar list={ownerSlices(s, h.deal)} rest="У банка" />
+          <p class="box-note shares-note">
+            Ваша доля {shareOf(h)}%{partners.length ? `. Партнёры: ${partners.map((x) => `${x.p.name} ${x.share}%`).join(', ')}` : ''}. Суммы ниже за вашу долю.
+          </p>
+        </>
+      )}
       <Line title="Поток в месяц" value={$(h.flow, true)} tone={h.flow > 0 ? 'good' : h.flow < 0 ? 'bad' : undefined} />
       <Line title={ASSET_INFO[h.kind].one} value={$(h.price)} note={h.debt ? `${ASSET_INFO[h.kind].group === 'estate' ? 'Ипотека' : 'Кредит дела'} ${$(h.debt)}, вы вложили ${$(h.down)}` : `Вы вложили ${$(h.down)}`} />
       {s.phase === 'play' && others.length > 0 && (
@@ -121,7 +132,7 @@ function HoldingBox({ ctx, h }: { ctx: Ctx; h: Holding }) {
           </>
         ) : (
           <button class="btn small second" onClick={() => setOpen(true)}>
-            Предложить игроку
+            {h.deal ? 'Продать долю игроку' : 'Предложить игроку'}
           </button>
         )
       )}

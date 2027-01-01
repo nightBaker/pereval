@@ -49,7 +49,7 @@ export function People({ ctx }: { ctx: Ctx }) {
                     <Line title="Денежный поток" value={$(f.cashflow, true)} tone={f.cashflow >= 0 ? 'good' : 'bad'} />
                     {p.loan > 0 && <Line title="Кредит банка" value={$(p.loan)} />}
                     {p.holdings.map((h) => (
-                      <Line key={h.id} title={h.title} value={$(h.flow, true)} />
+                      <Line key={h.id} title={h.deal ? `${h.title}, ${h.share}%` : h.title} value={$(h.flow, true)} />
                     ))}
                   </>
                 )}
