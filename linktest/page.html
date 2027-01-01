@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Проверка связи телевизора и телефона</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+/*FONTS*/
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; font-size: 10px; }
+body { font-family: 'Golos', Roboto, Arial, sans-serif; color: #1b2430; background: #eef3ec; line-height: 1.4; }
+h1, h2, .big { font-family: 'Sofia Cond', 'Arial Narrow', sans-serif; font-weight: 900; line-height: 1.05; }
+.box { background: #fff; border: .2rem solid #1b2430; }
+.verdict { background: #a0148e; color: #fff; }
+.verdict.good { background: #0d7342; }
+.verdict.bad { background: #bd1436; }
+.rows { list-style: none; }
+.rows li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; border-top: .1rem solid #cfd8d2; }
+.rows li:first-child { border-top: 0; }
+.rows b { font-weight: 600; display: block; }
+.rows small { color: #55606d; display: block; }
+.mark { -webkit-flex: none; flex: none; text-align: center; font-weight: 600; color: #fff; background: #55606d; }
+.mark.good { background: #0d7342; }
+.mark.bad { background: #bd1436; }
+.hide { display: none !important; }
+
+/* Телевизор: 1rem = 1/192 ширины экрана */
+.tv { height: 108rem; padding: 4rem; display: -webkit-flex; display: flex; }
+.tv .left { width: 66rem; margin-right: 4rem; padding: 4rem; text-align: center; }
+.tv .left h1 { font-size: 6.4rem; }
+.tv .left p { font-size: 2.6rem; margin-top: 1.6rem; }
+.tv .qr { width: 52rem; height: 52rem; margin: 2.4rem auto 0; }
+.tv .qr svg { width: 100%; height: 100%; display: block; }
+.tv .right { -webkit-flex: 1; flex: 1; min-width: 0; }
+.tv .verdict { padding: 3.2rem 4rem; }
+.tv .verdict h2 { font-size: 7rem; }
+.tv .verdict p { font-size: 2.8rem; margin-top: 1rem; }
+.tv .rows { margin-top: 3rem; }
+.tv .rows li { padding: 1.5rem 3rem; }
+.tv .rows b { font-size: 2.8rem; }
+.tv .rows small { font-size: 2.3rem; }
+.tv .mark { width: 5rem; height: 5rem; line-height: 5rem; font-size: 3rem; margin-right: 2.4rem; }
+.tv .tap { margin-top: 3rem; padding: 2rem 3rem; font-size: 2.6rem; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.tv .tap .big { font-size: 9rem; color: #a0148e; margin-right: 2.4rem; min-width: 7rem; text-align: center; }
+
+/* Телефон */
+.ph { max-width: 52rem; margin: 0 auto; padding: 1.4rem 1.4rem 4rem; font-size: 1.6rem; }
+.ph .verdict { padding: 1.8rem; }
+.ph .verdict h2 { font-size: 3.4rem; }
+.ph .verdict p { margin-top: .6rem; }
+.ph button { display: block; width: 100%; font: inherit; font-weight: 600; font-size: 1.8rem; padding: 1.7rem 1rem; margin-top: 1.4rem; border: .2rem solid #1b2430; border-radius: 0; background: #fff; color: #1b2430; -webkit-appearance: none; appearance: none; }
+.ph button.main { background: #a0148e; color: #fff; }
+.ph button[disabled] { background: #dfe5e0; color: #55606d; border-color: #b4beb7; }
+.ph .echo { text-align: center; margin-top: 1rem; min-height: 2.3rem; }
+.ph .rows { margin-top: 1.4rem; }
+.ph .rows li { padding: 1.1rem 1.4rem; }
+.ph .rows small { font-size: 1.4rem; overflow-wrap: break-word; word-wrap: break-word; }
+.ph .mark { width: 2.8rem; height: 2.8rem; line-height: 2.8rem; margin-right: 1.3rem; }
+.ph textarea { width: 100%; height: 15rem; margin-top: 1rem; font: 1.3rem/1.4 monospace; padding: 1rem; border: .1rem solid #cfd8d2; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<noscript>Для проверки нужен JavaScript.</noscript>
+<script>/*QR*/</script>
+<script>
+/* Страница написана на старом JavaScript нарочно: она должна открыться даже там, где игра не откроется. */
+(function () {
+  'use strict';
+  var BROKERS = [
+    { name: 'EMQX', url: 'wss://broker.emqx.io:8084/mqtt' },
+    { name: 'HiveMQ', url: 'wss://broker.hivemq.com:8884/mqtt' },
+    { name: 'Eclipse', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
+    { name: 'Mosquitto', url: 'wss://test.mosquitto.org:8081/mqtt' }
+  ];
+  var ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  // Только для проверки на своём компьютере: ?ports=1881,1882 вместо публичных посредников.
+  var local = /[?&]ports=([\d,]+)/.exec(location.search);
+  if (local && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    BROKERS = local[1].split(',').map(function (p) { return { name: 'Порт ' + p, url: 'ws://localhost:' + p }; });
+    ICE = [];
+  }
+
+  var WAIT_DIRECT = 25000;
+  var WAIT_BROKER = 15000;
+  var crypt = window.crypto || window.msCrypto;
+  var subtle = crypt && (crypt.subtle || crypt.webkitSubtle);
+  var RTC = window.RTCPeerConnection || window.webkitRTCPeerConnection;
+  var enough = !!(subtle && window.WebSocket && window.Promise && window.Uint8Array);
+
+  // ── Мелочи ───────────────────────────────────────────────────────────────
+  function now() { return window.performance && performance.now ? performance.now() : Date.now(); }
+  function random(n) {
+    var abc = 'abcdefghijkmnpqrstuvwxyz23456789', a = new Uint8Array(n), s = '', i;
+    crypt.getRandomValues(a);
+    for (i = 0; i < n; i++) s += abc.charAt(a[i] & 31);
+    return s;
+  }
+  function bytes(s) { var a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; }
+  function chars(a) { var s = '', i; for (i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return s; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function $(id) { return document.getElementById(id); }
+
+  function browser() {
+    var ua = navigator.userAgent, m;
+    var tv = /Web0S|webOS/i.test(ua) ? 'LG webOS, ' : /Tizen/i.test(ua) ? 'Samsung Tizen, ' : /Android TV|GoogleTV|BRAVIA|AFT[A-Z]/i.test(ua) ? 'Android TV, ' : '';
+    if ((m = /Firefox\/(\d+)/.exec(ua))) return tv + 'Firefox ' + m[1];
+    if ((m = /Chrom(?:e|ium)\/(\d+)/.exec(ua))) return tv + 'Chromium ' + m[1];
+    if ((m = /Version\/([\d.]+).*Safari/.exec(ua))) return tv + 'Safari ' + m[1];
+    return tv + 'неизвестный браузер';
+  }
+  /** Откроется ли сама игра: ей нужны сетка CSS и async-функции. */
+  function fitsGame() {
+    try {
+      new Function('return async function () {}');
+      return !!(window.CSS && CSS.supports && CSS.supports('display', 'grid'));
+    } catch (e) { return false; }
+  }
+
+  // ── Шифр: посредник видит только шум, ключ есть лишь в QR-коде ───────────
+  var key = null;
+  function setKey(text) {
+    return subtle.importKey('raw', bytes(text), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']).then(function (k) { key = k; });
+  }
+  function seal(obj) {
+    var iv = new Uint8Array(12);
+    crypt.getRandomValues(iv);
+    return subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, bytes(unescape(encodeURIComponent(JSON.stringify(obj))))).then(function (out) {
+      return btoa(chars(iv) + chars(new Uint8Array(out)));
+    });
+  }
+  function unseal(text) {
+    var all = bytes(atob(text));
+    return subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, key, all.subarray(12)).then(function (out) {
+      return JSON.parse(decodeURIComponent(escape(chars(new Uint8Array(out)))));
+    });
+  }
+
+  // ── Посредник: самый простой клиент MQTT 3.1.1 поверх WebSocket ──────────
+  function Broker(info, topicIn, topicOut, onText, onChange) {
+    var self = this, ws = null, buf = [], beat = 0, tries = 0;
+    self.name = info.name;
+    self.state = 'wait'; // wait, open, fail
+    self.ms = null;      // время туда и обратно до второго устройства
+    self.why = '';
+
+    function str(s) { return [s.length >> 8, s.length & 255].concat([].slice.call(bytes(s))); }
+    function packet(head, body) {
+      var n = body.length, len = [], d;
+      do { d = n % 128; n = Math.floor(n / 128); len.push(n ? d | 128 : d); } while (n);
+      if (ws && ws.readyState === 1) ws.send(new Uint8Array([head].concat(len, body)).buffer);
+    }
+    function set(state, why) {
+      if (self.state === state && self.why === (why || '')) return;
+      self.state = state;
+      self.why = why || '';
+      onChange();
+    }
+    function read() {
+      for (;;) {
+        var i = 1, n = 0, mul = 1, b, body, t;
+        if (buf.length < 2) return;
+        do {
+          if (i >= buf.length) return;
+          b = buf[i++];
+          n += (b & 127) * mul;
+          mul *= 128;
+        } while (b & 128);
+        if (buf.length < i + n) return;
+        b = buf[0] >> 4;
+        body = buf.slice(i, i + n);
+        buf = buf.slice(i + n);
+        if (b === 2) {
+          if (body[1]) return fail('отказал');
+          packet(0x82, [0, 1].concat(str(topicIn), [0]));
+        } else if (b === 9) {
+          if (body[2] === 128) return fail('не пустил в канал');
+          tries = 0;
+          set('open');
+        } else if (b === 3) {
+          t = (body[0] << 8) | body[1];
+          onText(chars(body.slice(2 + t)), self);
+        }
+      }
+    }
+    function fail(why) {
+      clearInterval(beat);
+      self.ms = null;
+      if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; try { ws.close(); } catch (e) { /* уже закрыт */ } }
+      ws = null;
+      set('fail', why);
+      if (tries++ < 6) setTimeout(open, Math.min(20000, 2000 * tries));
+    }
+    function open() {
+      var mine;
+      buf = [];
+      try { ws = new WebSocket(info.url, ['mqtt']); } catch (e) { return fail('браузер не открыл соединение'); }
+      mine = ws;
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = function () {
+        packet(0x10, str('MQTT').concat([4, 2, 0, 60], str('t' + random(14))));
+        beat = setInterval(function () { packet(0xc0, []); }, 25000);
+      };
+      ws.onmessage = function (e) { buf = buf.concat([].slice.call(new Uint8Array(e.data))); read(); };
+      ws.onclose = function (e) { fail('не отвечает' + (e && e.code ? ', код ' + e.code : '')); };
+      setTimeout(function () { if (ws === mine && self.state !== 'open') fail('не ответил за ' + WAIT_BROKER / 1000 + ' с'); }, WAIT_BROKER);
+    }
+    self.send = function (text) {
+      if (self.state === 'open') packet(0x30, str(topicOut).concat([].slice.call(bytes(text))));
+    };
+    open();
+  }
+
+  // ── Общая часть двух экранов ─────────────────────────────────────────────
+  function Talk(me, room, onMessage, onChange) {
+    var self = this, seen = {}, other = me === 'tv' ? 'ph' : 'tv', waiting = {};
+    self.brokers = BROKERS.map(function (b) { return new Broker(b, 'tvlink/' + room + '/' + me, 'tvlink/' + room + '/' + other, got, onChange); });
+
+    function got(text, via) {
+      unseal(text).then(function (m) {
+        if (m.t === 'ping') return say({ t: 'pong', n: m.n }, via);
+        if (m.t === 'pong') {
+          if (!waiting[m.n]) return;
+          waiting[m.n].b.ms = Math.max(1, Math.round(now() - waiting[m.n].at));
+          delete waiting[m.n];
+          return onChange();
+        }
+        if (seen[m.i]) return;
+        seen[m.i] = 1;
+        onMessage(m, 'relay');
+      }, function () { /* чужое или испорченное сообщение */ });
+    }
+    /** Без via сообщение уходит через всех посредников сразу, лишние копии отбрасывает получатель. */
+    function say(m, via) {
+      m.i = random(12);
+      return seal(m).then(function (text) {
+        (via ? [via] : self.brokers).forEach(function (b) { b.send(text); });
+      });
+    }
+    self.say = function (m) { return say(m); };
+    self.probe = function () {
+      self.brokers.forEach(function (b) {
+        var n;
+        if (b.state !== 'open') return;
+        n = random(8);
+        waiting[n] = { b: b, at: now() };
+        say({ t: 'ping', n: n }, b);
+      });
+    };
+    self.working = function () { return self.brokers.filter(function (b) { return b.state === 'open' && b.ms !== null; }); };
+    self.best = function () { return Math.min.apply(null, self.working().map(function (b) { return b.ms; })); };
+    self.dead = function () { return self.brokers.every(function (b) { return b.state === 'fail'; }); };
+  }
+
+  /** Прямое соединение. Телевизор предлагает, телефон отвечает: старый браузер не должен разбирать новое предложение. */
+  function Direct(onOpen, onText, onClose) {
+    var self = this, pc = new RTC({ iceServers: ICE }), dc = null, done = false;
+    self.pair = '';
+    /* Из-за этой строки соединение срывается в Chromium 69 и на webOS 5. */
+    function clean(d) { return { type: d.type, sdp: d.sdp.replace(/a=extmap-allow-mixed\r?\n/g, '') }; }
+    function gathered() {
+      return new Promise(function (ok) {
+        if (pc.iceGatheringState === 'complete') return ok();
+        var t = setTimeout(ok, 3000);
+        pc.onicecandidate = function (e) { if (!e.candidate) { clearTimeout(t); ok(); } };
+      });
+    }
+    function wire(c) {
+      dc = c;
+      c.onopen = function () { stats(); onOpen(); };
+      c.onmessage = function (e) { onText(String(e.data)); };
+      c.onclose = function () { if (!done) onClose(); };
+    }
+    function stats() {
+      try {
+        pc.getStats().then(function (all) {
+          var by = {}, hit = null;
+          all.forEach(function (r) { by[r.id] = r; });
+          all.forEach(function (r) { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) hit = r; });
+          if (hit) self.pair = [hit.localCandidateId, hit.remoteCandidateId].map(function (id) { return by[id] ? by[id].candidateType : '?'; }).join('/');
+        }, function () { /* старый браузер */ });
+      } catch (e) { /* старый браузер */ }
+    }
+    self.offer = function () {
+      wire(pc.createDataChannel('link'));
+      return pc.createOffer().then(function (d) { return pc.setLocalDescription(clean(d)); }).then(gathered).then(function () { return clean(pc.localDescription); });
+    };
+    self.answer = function (offer) {
+      pc.ondatachannel = function (e) { wire(e.channel); if (e.channel.readyState === 'open') e.channel.onopen(); };
+      return pc.setRemoteDescription(new RTCSessionDescription(clean(offer)))
+        .then(function () { return pc.createAnswer(); })
+        .then(function (d) { return pc.setLocalDescription(clean(d)); })
+        .then(gathered)
+        .then(function () { return clean(pc.localDescription); });
+    };
+    self.accept = function (answer) { return pc.setRemoteDescription(new RTCSessionDescription(clean(answer))); };
+    self.send = function (text) { dc.send(text); };
+    self.close = function () { done = true; try { pc.close(); } catch (e) { /* уже закрыто */ } };
+  }
+
+  // ── Что показать ─────────────────────────────────────────────────────────
+  /* direct: none, wait, ok, fail, off */
+  function verdict(direct, talk, met) {
+    var n = talk.working().length;
+    if (direct.state === 'ok') return ['good', 'Напрямую работает', 'Телефон и телевизор связаны без посредника. Игру можно перенести целиком в браузер.'];
+    if (!met) return talk.dead()
+      ? ['bad', 'Нет выхода к посредникам', 'Ни один не ответил. Проверьте интернет на этом устройстве.']
+      : null;
+    if (direct.state === 'wait' || direct.state === 'none') return ['', 'Проверяем', 'Устройства нашли друг друга. Пробуем соединить их напрямую, это до 30 секунд.'];
+    if (n) return ['good', 'Работает через посредника', 'Напрямую не вышло, но игра пойдёт и так: посредник передаёт ходы за ' + talk.best() + ' мс, в зашифрованном виде.'];
+    return ['bad', 'Связи нет', 'Устройства потеряли друг друга. Обновите страницу на телевизоре и отсканируйте код ещё раз.'];
+  }
+  function row(tone, title, note) {
+    return '<li><span class="mark ' + tone + '">' + (tone === 'good' ? '✓' : tone === 'bad' ? '×' : '…') + '</span><span><b>' + esc(title) + '</b><small>' + esc(note) + '</small></span></li>';
+  }
+  function brokerNote(b) { return b.name + ': ' + (b.state === 'fail' ? b.why : b.state === 'wait' ? 'соединяемся' : b.ms === null ? 'на связи' : b.ms + ' мс'); }
+  function rows(direct, talk, other) {
+    var fit = fitsGame(), n = talk.working().length, open = talk.brokers.some(function (b) { return b.state === 'open'; });
+    var text = { none: 'Начнётся, когда подключится телефон', wait: 'Соединяем', fail: direct.why || 'Не вышло', off: direct.why, ok: 'Ответ за ' + (direct.ms === null ? '…' : direct.ms + ' мс') }[direct.state];
+    return row(fit ? 'good' : 'bad', 'Браузер' + (fit ? ' подходит для игры' : ' слишком старый для игры'), browser() + ', экран ' + window.innerWidth + '×' + window.innerHeight) +
+      row(n ? 'good' : talk.dead() ? 'bad' : '', 'Связь через посредника' + (n || !open ? '' : ': ждём ' + other), talk.brokers.map(brokerNote).join('; ')) +
+      row(direct.state === 'ok' ? 'good' : direct.state === 'fail' || direct.state === 'off' ? 'bad' : '', 'Связь напрямую', text);
+  }
+  function report(who, direct, talk) {
+    return [who + ': ' + browser() + ', ' + window.innerWidth + '×' + window.innerHeight + ', игра откроется: ' + (fitsGame() ? 'да' : 'нет'),
+      '  напрямую: ' + ({ ok: 'да, ' + direct.ms + ' мс' + (direct.link && direct.link.pair ? ', ' + direct.link.pair : ''), none: 'не начиналось', wait: 'проверяется' }[direct.state] || 'нет, ' + direct.why),
+      '  посредники: ' + talk.brokers.map(brokerNote).join('; '),
+      '  ' + navigator.userAgent].join('\n');
+  }
+  function later(f, ms) { var t = 0; return function () { if (!t) t = setTimeout(function () { t = 0; f(); }, ms); }; }
+
+  // ── Телевизор ────────────────────────────────────────────────────────────
+  function startTv() {
+    var room = random(12), secret = random(32);
+    var url = location.protocol + '//' + location.host + location.pathname + location.search + '#' + room + secret;
+    var direct = { state: 'none', ms: null, why: '', link: null };
+    var session = '', offer = null, met = false, taps = 0, route = '', talk;
+    var app = $('app');
+
+    function size() { document.documentElement.style.fontSize = Math.min(window.innerWidth / 192, window.innerHeight / 108) + 'px'; }
+    size();
+    window.addEventListener('resize', size);
+    app.className = 'tv';
+    app.innerHTML = '<div class="left box"><h1>Проверка связи</h1><div class="qr" data-url="' + esc(url) + '">' + qr(url) + '</div><p>Наведите на код камеру телефона и откройте ссылку. Ответ появится на обоих экранах.</p></div>' +
+      '<div class="right"><div id="v" class="verdict box"></div><ul id="r" class="rows box"></ul><div id="t" class="tap box hide"><span class="big" id="n">0</span><span id="via"></span></div></div>';
+
+    function draw() {
+      var v = verdict(direct, talk, met) || ['', 'Ждём телефон', 'Телевизор готовит связь. Отсканируйте код слева.'];
+      $('v').className = 'verdict box ' + v[0];
+      $('v').innerHTML = '<h2>' + esc(v[1]) + '</h2><p>' + esc(v[2]) + '</p>';
+      $('r').innerHTML = rows(direct, talk, 'телефон');
+      $('t').className = 'tap box' + (taps ? '' : ' hide');
+      $('n').innerHTML = taps;
+      $('via').innerHTML = 'Нажатий с телефона. Последнее пришло ' + (route === 'direct' ? 'напрямую.' : 'через посредника.');
+    }
+    var tell = later(function () { if (met) talk.say({ t: 'report', text: report('Телевизор', direct, talk) }); }, 800);
+    var change = function () { draw(); tell(); };
+
+    function begin(s) {
+      if (direct.link) direct.link.close();
+      session = s;
+      offer = null;
+      if (!RTC) {
+        direct = { state: 'off', ms: null, why: 'Браузер телевизора этого не умеет', link: null };
+        talk.say({ t: 'nortc', s: s });
+        return change();
+      }
+      var at = 0, link, mine = { state: 'wait', ms: null, why: '', link: null };
+      direct = mine;
+      change();
+      function broke(why) {
+        if (direct !== mine || mine.state === 'ok') return;
+        mine.state = 'fail';
+        mine.why = why;
+        change();
+      }
+      try {
+        link = mine.link = new Direct(
+          function () { at = now(); link.send(JSON.stringify({ t: 'dping' })); mine.state = 'ok'; change(); },
+          function (text) {
+            var m = JSON.parse(text);
+            if (m.t === 'dping') link.send('{"t":"dpong"}');
+            else if (m.t === 'dpong') { mine.ms = Math.max(1, Math.round(now() - at)); change(); } else onMessage(m, 'direct');
+          },
+          function () { if (direct !== mine) return; mine.state = 'fail'; mine.why = 'Соединение прервалось'; change(); }
+        );
+        link.offer().then(function (d) { if (session === s) { offer = d; talk.say({ t: 'offer', s: s, d: d }); } }, function (e) { broke('Ошибка: ' + e.message); });
+      } catch (e) { broke('Ошибка: ' + e.message); }
+      setTimeout(function () { broke('Не соединились за ' + WAIT_DIRECT / 1000 + ' с'); }, WAIT_DIRECT);
+    }
+    function onMessage(m, by) {
+      if (m.t === 'hello') {
+        if (!met) { met = true; talk.probe(); }
+        if (m.s !== session) begin(m.s);
+        else if (!RTC) talk.say({ t: 'nortc', s: m.s });
+        else if (offer) talk.say({ t: 'offer', s: m.s, d: offer });
+      } else if (m.t === 'answer' && m.s === session && offer && direct.link && !direct.answered) {
+        direct.answered = true;
+        direct.link.accept(m.d).then(null, function (e) { direct.state = 'fail'; direct.why = 'Ошибка: ' + e.message; change(); });
+      } else if (m.t === 'tap') {
+        taps++;
+        route = by;
+        var back = { t: 'tapped', n: m.n };
+        if (by === 'direct') direct.link.send(JSON.stringify(back)); else talk.say(back);
+        draw();
+      }
+    }
+    setKey(secret).then(function () {
+      talk = new Talk('tv', room, onMessage, change);
+      draw();
+      setInterval(function () { if (met) talk.probe(); }, 5000);
+    });
+  }
+
+  // ── Телефон ──────────────────────────────────────────────────────────────
+  function startPhone(room, secret) {
+    var direct = { state: 'none', ms: null, why: '', link: null };
+    var session = random(10), met = false, answer = null, tvReport = '', sent = 0, sentAt = 0, echo = '', talk, hello = 0;
+    var app = $('app');
+    app.className = 'ph';
+    app.innerHTML = '<div id="v" class="verdict box"></div><button id="tap" class="main" disabled>Отправить на телевизор</button><p id="e" class="echo"></p>' +
+      '<ul id="r" class="rows box"></ul><button id="copy">Скопировать итог</button><textarea id="txt" class="hide" readonly></textarea><button id="again">Проверить ещё раз</button>';
+
+    function draw() {
+      var v = verdict(direct, talk, met) || ['', 'Ищем телевизор', 'Не закрывайте страницу на телевизоре.'];
+      $('v').className = 'verdict box ' + v[0];
+      $('v').innerHTML = '<h2>' + esc(v[1]) + '</h2><p>' + esc(v[2]) + '</p>';
+      $('r').innerHTML = rows(direct, talk, 'телевизор');
+      $('tap').disabled = !(direct.state === 'ok' || talk.working().length);
+      $('e').innerHTML = esc(echo);
+    }
+    var opened = 0;
+    function change() {
+      // Новый посредник на связи: сразу спрашиваем через него телевизор, не дожидаясь очереди.
+      var n = talk.brokers.filter(function (b) { return b.state === 'open'; }).length;
+      if (n > opened) talk.probe();
+      opened = n;
+      if (!met && talk.working().length) {
+        met = true;
+        greet();
+        hello = setInterval(greet, 4000);
+        direct.state = RTC ? 'wait' : 'off';
+        direct.why = RTC ? '' : 'Браузер телефона этого не умеет';
+        setTimeout(function () { broke('Не соединились за ' + WAIT_DIRECT / 1000 + ' с'); }, WAIT_DIRECT + 5000);
+      }
+      draw();
+    }
+    function greet() {
+      if (direct.state === 'ok' || direct.state === 'fail' || direct.state === 'off' && tvReport) return clearInterval(hello);
+      talk.say({ t: 'hello', s: session });
+    }
+    function broke(why) {
+      if (direct.state === 'ok' || direct.state === 'off') return;
+      direct.state = 'fail';
+      direct.why = why;
+      draw();
+    }
+    function onMessage(m) {
+      if (m.t === 'report') { tvReport = m.text; return; }
+      if (m.t === 'tapped') {
+        if (m.n !== sent) return;
+        echo = 'Телевизор ответил за ' + Math.max(1, Math.round(now() - sentAt)) + ' мс, ' + (direct.state === 'ok' ? 'напрямую' : 'через посредника');
+        return draw();
+      }
+      if (m.s !== session) return;
+      if (m.t === 'nortc') { direct.state = 'off'; direct.why = 'Браузер телевизора этого не умеет'; return draw(); }
+      if (m.t !== 'offer' || !RTC) return;
+      if (answer) return void talk.say({ t: 'answer', s: session, d: answer });
+      if (direct.link) return;
+      var at = 0, link;
+      try {
+        link = direct.link = new Direct(
+          function () { at = now(); direct.state = 'ok'; link.send('{"t":"dping"}'); draw(); },
+          function (text) {
+            var x = JSON.parse(text);
+            if (x.t === 'dping') link.send('{"t":"dpong"}');
+            else if (x.t === 'dpong') { direct.ms = Math.max(1, Math.round(now() - at)); draw(); } else onMessage(x);
+          },
+          function () { direct.state = 'fail'; direct.why = 'Соединение прервалось'; draw(); }
+        );
+        link.answer(m.d).then(function (d) { answer = d; talk.say({ t: 'answer', s: session, d: d }); }, function (e) { broke('Ошибка: ' + e.message); });
+      } catch (e) { broke('Ошибка: ' + e.message); }
+    }
+
+    $('tap').onclick = function () {
+      var m = { t: 'tap', n: ++sent };
+      sentAt = now();
+      echo = 'Отправлено, ждём ответа';
+      draw();
+      if (direct.state === 'ok') direct.link.send(JSON.stringify(m)); else talk.say(m);
+    };
+    $('copy').onclick = function () {
+      var box = $('txt'), btn = this;
+      box.value = 'Проверка связи\n' + report('Телефон', direct, talk) + '\n' + (tvReport || 'Телевизор: итог ещё не пришёл');
+      box.className = '';
+      box.select();
+      box.setSelectionRange(0, box.value.length);
+      var done = function () { btn.innerHTML = 'Скопировано'; }, old = function () { try { if (document.execCommand('copy')) done(); } catch (e) { /* текст выделен, его можно скопировать рукой */ } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, old); else old();
+    };
+    $('again').onclick = function () { location.reload(); };
+
+    setKey(secret).then(function () {
+      talk = new Talk('ph', room, onMessage, change);
+      draw();
+      setInterval(function () { talk.probe(); }, 2500);
+    });
+  }
+
+  // ── Запуск ───────────────────────────────────────────────────────────────
+  function qr(text) {
+    var q = qrcode(0, 'M'), n, x, y, path = '';
+    q.addData(text);
+    q.make();
+    n = q.getModuleCount();
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (q.isDark(y, x)) path += 'M' + x + ' ' + y + 'h1v1h-1z';
+    return '<svg viewBox="-3 -3 ' + (n + 6) + ' ' + (n + 6) + '" shape-rendering="crispEdges" role="img" aria-label="QR-код для телефона"><rect x="-3" y="-3" width="' + (n + 6) + '" height="' + (n + 6) + '" fill="#fff"/><path d="' + path + '" fill="#1b2430"/></svg>';
+  }
+  function plain(title, text, button, go) {
+    $('app').className = 'ph';
+    $('app').innerHTML = '<div class="verdict box"><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p></div>' + (button ? '<button id="go">' + esc(button) + '</button>' : '');
+    if (button) $('go').onclick = go;
+  }
+
+  var hash = /^#([a-z2-9]{12})([a-z2-9]{32})$/.exec(location.hash);
+  var phone = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) && !/TV|BRAVIA|AFT[A-Z]/i.test(navigator.userAgent);
+  window.addEventListener('hashchange', function () { location.reload(); });
+  if (!enough) plain('Браузер слишком старый', 'Здесь нет шифрования или WebSocket, связать этот экран с телефоном не получится. ' + browser() + '.');
+  else if (hash) startPhone(hash[1], hash[2]);
+  else if (phone) plain('Откройте на телевизоре', 'В браузере телевизора наберите ' + location.host + location.pathname + '. Там появится код, который нужно отсканировать этим телефоном.', 'Показать код здесь', startTv);
+  else startTv();
+})();
+</script>
+</body>
+</html>
