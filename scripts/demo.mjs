@@ -23,7 +23,7 @@ const css = {
 const js = await esbuild.build({ entryPoints: ['src/demo/main.tsx'], bundle: true, write: false, format: 'iife', loader: { '.mp4': 'dataurl' }, jsx: 'automatic', jsxImportSource: 'preact', target: 'es2020', charset: 'utf8', minify: true, legalComments: 'none', plugins: [css] });
 const faces = fonts.join('\n').replace(/url\(["']?fonts\/([\w-]+)\.woff2["']?\)/g, (_, n) => `url(${font(n)})`);
 const shell = fs.readFileSync('src/demo/shell.html', 'utf8');
-const html = shell.replace('/*FONTS*/', () => faces).replace('/*MAP*/', () => `:root { --map: url("${data('assets/map.svg', 'image/svg+xml')}"); }`).replace('/*SCRIPT*/', () => js.outputFiles[0].text.replace(/<\/script/g, '<\\/script'));
+const html = shell.replace('/*REMOTE*/', () => fs.readFileSync('src/demo/remote.js', 'utf8')).replace('/*FONTS*/', () => faces).replace('/*MAP*/', () => `:root { --map: url("${data('assets/map.svg', 'image/svg+xml')}"); }`).replace('/*SCRIPT*/', () => js.outputFiles[0].text.replace(/<\/script/g, '<\\/script'));
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/demo.html', html);
 console.log(`dist/demo.html: ${Math.round(html.length / 1024)} КБ`);
