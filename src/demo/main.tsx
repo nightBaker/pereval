@@ -6,11 +6,13 @@ import { Room, type Client } from '../shared/room.ts';
 import { TvApp } from '../tv/app.tsx';
 import tvCss from '../tv/tv.css';
 import type { Link, LinkHandlers, OpenLink } from '../ui/socket.ts';
+import { forbidClip } from '../ui/wake.ts';
 
 /**
  * Демо без сервера: комната, телевизор и телефон живут на одной странице.
  * Каждый экран в своём теневом дереве, чтобы стили ТВ и телефона не спорили.
  */
+forbidClip();
 const text = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 36).toString(36)).join('');
 const room = new Room('2150', { secret: () => text(20), seed: () => Math.floor(Math.random() * 2 ** 31) });
 (window as unknown as { pereval: Room }).pereval = room;

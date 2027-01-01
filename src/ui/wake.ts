@@ -7,7 +7,11 @@ const native = () => (navigator as unknown as { wakeLock?: { request(t: 'screen'
 
 const OFF = 'pereval.sleep';
 /** Нет обычного запрета засыпания: по адресу без https браузеры его не дают. */
-export const needsClip = () => !native();
+export const needsClip = () => clipAllowed && !native();
+
+let clipAllowed = true;
+/** В демо ролик не нужен: там экран и телефон на одной странице. */
+export const forbidClip = () => void (clipAllowed = false);
 
 /** Переключатель «не гасить экран». Ролик занимает звук телефона, поэтому его можно выключить. */
 export function useAwake(): [boolean, (on: boolean) => void] {
@@ -28,7 +32,7 @@ export function useAwake(): [boolean, (on: boolean) => void] {
  * и там вместо запрета засыпания беззвучно играет крошечный ролик из пустых кадров.
  */
 export function useWakeLock(place: 'tv' | 'phone') {
-  useEffect(() => (native() ? holdNative() : holdClip(place)), []);
+  useEffect(() => (native() ? holdNative() : needsClip() ? holdClip(place) : undefined), []);
 }
 
 function holdNative(): () => void {
