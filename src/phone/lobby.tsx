@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { MAX_PLAYERS, PEAKS, PLAYER_COLORS, PROFESSIONS, professionById } from '../shared/data.ts';
+import { showCode } from '../net/secret.ts';
 import { finance } from '../shared/finance.ts';
 import { Bot, PROFESSION_ICONS, Piece, X } from '../ui/icons.tsx';
 import type { Ctx } from './context.ts';
@@ -21,7 +22,7 @@ export function PhoneLobby({ ctx }: { ctx: Ctx }) {
         <Piece color={me.color} />
         <div class="p-head-main">
           <span class="p-name">{me.name}</span>
-          <span class="p-free">Партия {s.code}</span>
+          <span class="p-free">Партия {showCode(s.code)}</span>
         </div>
       </header>
       <main class="p-main">

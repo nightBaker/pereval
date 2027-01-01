@@ -1,14 +1,14 @@
 import {
   Baby, BadgePercent, Bike, BookOpen, Bot, BriefcaseBusiness, Building2, Calculator, Camera, CarFront, ChevronLeft, ChevronRight, CircleHelp, CloudFog,
   CloudLightning, CloudRain, CodeXml, Coins, CookingPot, Crown, Dices, Factory, Flag, Gavel, Gift, GraduationCap, HandHeart, Handshake, House, KeyRound, LandPlot,
-  LogOut, Megaphone, Minus, Mountain, MountainSnow, Percent, Plug, Plus, Scale, SearchCheck, ShieldCheck, ShoppingBag, Snowflake, Stethoscope, Store, Sun,
+  LogOut, Maximize, Megaphone, Minus, Mountain, MountainSnow, Percent, Plug, Plus, Scale, SearchCheck, ShieldCheck, ShoppingBag, Snowflake, Stethoscope, Store, Sun,
   Tent, ThermometerSun, TrendingUp, Tv, Volume2, VolumeX, Wallet, Warehouse, Wifi, WifiOff, Wind, Wrench, X,
 } from 'lucide-preact';
 import { PLAYER_COLORS } from '../shared/data.ts';
 import type { AssetKind, PlateauSpace, ValleySpace, WeatherId } from '../shared/types.ts';
 
 export {
-  BadgePercent, Bot, ChevronLeft, ChevronRight, CircleHelp, Coins, Crown, Dices, Flag, Gavel, HandHeart, Handshake, LogOut, Minus, Mountain, Percent, Plus, ShieldCheck,
+  BadgePercent, Bot, ChevronLeft, ChevronRight, CircleHelp, Coins, Crown, Dices, Flag, Gavel, HandHeart, Handshake, LogOut, Maximize, Minus, Mountain, Percent, Plus, ShieldCheck,
   ShoppingBag, TrendingUp, Tv, Volume2, VolumeX, Wallet, Wifi, WifiOff, X,
 };
 

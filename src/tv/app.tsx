@@ -16,16 +16,36 @@ export interface TvContext {
   nextUrl(): void;
   send(m: ClientMessage): void;
   control: boolean;
+  /** Партия живёт в этой вкладке, сервера нет. */
+  web: boolean;
+  /** Что мешает телефонам войти. */
+  notice: string;
   /** Демо на одной странице: входить по QR некуда. */
   demo: boolean;
   sound: Sound;
   soundOn: boolean;
   toggleSound(): void;
+  /** null, если браузер не умеет во весь экран. */
+  fullscreen: (() => void) | null;
 }
 
 const STORE = 'pereval.tv';
 
-export function TvApp({ open, demo }: { open: OpenLink; demo?: boolean }) {
+/** Во весь экран поле заметно крупнее: у браузера телевизора сверху остаётся адресная строка. */
+function useFullscreen(allowed: boolean): (() => void) | null {
+  const [on, setOn] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const look = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', look);
+    return () => document.removeEventListener('fullscreenchange', look);
+  }, []);
+  if (!allowed || on || !document.fullscreenEnabled) return null;
+  return () => void document.documentElement.requestFullscreen().catch(() => {});
+}
+
+export function TvApp({ open, demo, web }: { open: OpenLink; demo?: boolean; web?: boolean }) {
+  const [notice, setNotice] = useState('');
+  const fullscreen = useFullscreen(!demo);
   const [status, setStatus] = useState<LinkStatus>('connecting');
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [hello, setHello] = useState<{ code: string; key: string; urls: string[] } | null>(null);
@@ -52,11 +72,12 @@ export function TvApp({ open, demo }: { open: OpenLink; demo?: boolean }) {
       onMessage(m) {
         if (m.m === 'hello' && m.role === 'tv') {
           setHello({ code: m.code, key: m.key, urls: m.urls });
-          if (m.key && !demo) vault.set(STORE, JSON.stringify({ code: m.code, key: m.key }));
+          if (m.key && !demo && !web) vault.set(STORE, JSON.stringify({ code: m.code, key: m.key }));
         } else if (m.m === 'state') setSnap({ s: m.s, room: m.room, at: Date.now() });
         else if (m.m === 'error') setProblem(m.text);
       },
       onStatus: setStatus,
+      onNotice: setNotice,
     });
     link.current = l;
     return () => l.close();
@@ -88,12 +109,15 @@ export function TvApp({ open, demo }: { open: OpenLink; demo?: boolean }) {
 
   const ctx: TvContext = {
     code: hello?.code ?? '',
-    url: hello ? `${hello.urls[which % hello.urls.length]}/j/${hello.code}` : '',
+    url: hello ? `${hello.urls[which % hello.urls.length]}${web ? '#' : '/j/'}${hello.code}` : '',
     urls: hello?.urls ?? [],
     nextUrl: () => setWhich((n) => n + 1),
     send: (m) => link.current?.send(m),
     control: !!hello?.key,
     demo: !!demo,
+    web: !!web,
+    notice,
+    fullscreen,
     sound,
     soundOn,
     toggleSound() {

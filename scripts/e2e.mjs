@@ -1,11 +1,15 @@
 /**
  * Полная партия в настоящем браузере: телевизор, три телефона и бот.
  * npm run e2e. Переменные: CHROME (путь к браузеру), SHOTS (папка снимков), MODE=short|full, SEED.
+ * WEB=1 проверяет игру без сервера: страницы из папки site и два посредника на этом компьютере.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
+import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { startBroker } from './broker.mjs';
 
 const shots = process.env.SHOTS ?? 'shots/e2e';
 const mode = process.env.MODE ?? 'full';
@@ -15,22 +19,44 @@ fs.mkdirSync(shots, { recursive: true });
 let n = Number(process.env.SEED ?? 7);
 const rnd = () => (n = Math.imul(n ^ (n >>> 15), 2246822519) + 0x9e3779b9, ((n ^ (n >>> 13)) >>> 0) / 2 ** 32);
 
+const web = process.env.WEB === '1';
 const port = 4300 + Math.floor(Math.random() * 500);
-const server = spawn('node', ['dist/server.cjs'], { env: { ...process.env, PORT: String(port), DATA_DIR: 'off', BOT_PACE: '0.05' }, stdio: ['ignore', 'ignore', 'inherit'] });
-// Адрес домашней сети, как у настоящих телефонов: без https часть возможностей браузера закрыта.
-const lan = Object.values(os.networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address ?? 'localhost';
-process.on('exit', () => server.kill());
-const base = `http://${lan}:${port}`;
-for (let i = 0; i < 50; i++) {
-  if (await fetch(`${base}/health`).then((r) => r.ok, () => false)) break;
-  await new Promise((r) => setTimeout(r, 100));
+let server = null;
+let brokers = [];
+let base;
+let query = '?speed=12';
+if (web) {
+  brokers = [startBroker(), startBroker()];
+  await Promise.all(brokers.map((b) => b.ready));
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+  server = http.createServer((req, res) => {
+    const name = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/pereval/, '').replace(/\/$/, '/index.html');
+    const file = path.join('site', path.normalize(name));
+    if (!fs.existsSync(file)) return void res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file));
+  });
+  await new Promise((ok) => server.listen(port, ok));
+  // Шифрование в браузере работает только по https и на localhost.
+  base = `http://localhost:${port}/pereval/play`;
+  query += `&pace=0.05&brokers=${brokers.map((b) => b.port)}`;
+} else {
+  server = spawn('node', ['dist/server.cjs'], { env: { ...process.env, PORT: String(port), DATA_DIR: 'off', BOT_PACE: '0.05' }, stdio: ['ignore', 'ignore', 'inherit'] });
+  // Адрес домашней сети, как у настоящих телефонов: без https часть возможностей браузера закрыта.
+  const lan = Object.values(os.networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address ?? 'localhost';
+  process.on('exit', () => server.kill());
+  base = `http://${lan}:${port}`;
+  for (let i = 0; i < 50; i++) {
+    if (await fetch(`${base}/health`).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox', '--no-proxy-server'] });
 const problems = [];
 const listen = (page, who) => {
   page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`));
-  page.on('console', (m) => m.type() === 'error' && problems.push(`${who}: ${m.text()}`));
+  // Посредника посреди партии выключает сама проверка.
+  page.on('console', (m) => m.type() === 'error' && !(web && /WebSocket connection to/.test(m.text())) && problems.push(`${who}: ${m.text()}`));
 };
 const seen = new Set();
 const shot = async (page, name) => {
@@ -73,15 +99,15 @@ const check = async (page, who) => {
 
 const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
 listen(tv, 'ТВ');
-await tv.goto(`${base}/tv?speed=12`);
-const code = (await tv.textContent('.lobby-code')).trim();
+await tv.goto(web ? `${base}/${query}` : `${base}/tv${query}`);
+const code = (await tv.textContent('.lobby-code')).replace(/\s/g, '');
 
 const phones = [];
 for (const [i, name] of ['Аня', 'Константин К.', 'Вера'].entries()) {
   const size = [{ width: 390, height: 780 }, { width: 360, height: 640 }, { width: 430, height: 932 }][i];
   const page = await (await browser.newContext({ viewport: size, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })).newPage();
   listen(page, name);
-  await page.goto(`${base}/j/${code}?speed=12`);
+  await page.goto(web ? `${base}/p/${query}#${code}` : `${base}/j/${code}${query}`);
   await page.fill('input[autocomplete=nickname]', name);
   await page.click('.btn');
   await page.waitForSelector('.colors');
@@ -159,6 +185,7 @@ while (Date.now() - started < 9 * 60_000) {
     break;
   }
   await tv.waitForTimeout(did ? 25 : 60);
+  if (web && clicks === 120) await brokers[0].stop();
   if (clicks === 60) {
     await tv.reload();
     await tv.waitForSelector('.game');
@@ -177,6 +204,7 @@ while (Date.now() - started < 9 * 60_000) {
 }
 const done = !!(await tv.$('.finish'));
 await tv.waitForTimeout(400);
+const paths = web ? await tv.evaluate(() => window.pereval.host.paths) : undefined;
 await shot(tv, 'tv-finish');
 await shot(host, 'phone-finish');
 await check(tv, 'ТВ');
@@ -185,8 +213,9 @@ if (done) {
   await tv.waitForSelector('.lobby');
   await host.waitForSelector('.colors');
 }
-console.log(JSON.stringify({ done, clicks, reloads, seconds: Math.round((Date.now() - started) / 1000), screens: [...seen].length }));
+console.log(JSON.stringify({ done, clicks, reloads, seconds: Math.round((Date.now() - started) / 1000), screens: [...seen].length, paths, relayed: web ? brokers.map((b) => b.stats) : undefined }));
 if (problems.length) console.log('Проблемы:\n' + problems.join('\n'));
 await browser.close();
-server.kill();
+if (web) await brokers[1].stop();
+else server.kill();
 process.exit(done && problems.length === 0 ? 0 : 1);

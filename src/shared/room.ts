@@ -271,7 +271,7 @@ export class Room {
         return this.changed();
       case 'rematch':
         needHost();
-        if (this.state.phase !== 'over') throw new GameError('Партия ещё идёт.');
+        if (this.state.phase !== 'over' && !(this.state.phase === 'play' && msg.force === true)) throw new GameError('Партия ещё идёт.');
         this.state = rematch(this.state, this.opts.seed());
         this.startedAt = null;
         this.armLimit();

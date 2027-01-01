@@ -239,4 +239,14 @@ describe('реванш', () => {
     expect(t.room.state.players.map((p) => p.name).sort()).toEqual(['Анна', 'Олег']);
     expect(t.room.resume(new Screen(), t.oleg.token)).toBe(true);
   });
+
+  it('ведущий может закончить партию досрочно, остальные нет', () => {
+    const t = table();
+    t.say(t.anna, { m: 'start' });
+    t.say(t.oleg, { m: 'rematch', force: true });
+    expect(t.room.state.phase).toBe('play');
+    t.say(t.anna, { m: 'rematch', force: true });
+    expect(t.room.state.phase).toBe('lobby');
+    expect(t.room.state.players).toHaveLength(2);
+  });
 });

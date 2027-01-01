@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ASSET_INFO, PEAK_COST, PLAYER_COLORS, WEATHER, peakById, professionById } from '../shared/data.ts';
 import { waitingFor } from '../shared/engine.ts';
+import { showCode } from '../net/secret.ts';
 import { finance } from '../shared/finance.ts';
 import type { Player, PublicState } from '../shared/types.ts';
 import { CardSheet, SpaceSheet, spaceAt } from '../ui/card.tsx';
 import { Die } from '../ui/dice.tsx';
 import { clock, fill, money, percent, plural } from '../ui/format.ts';
-import { Bot, Building, Piece, Volume2, VolumeX, WEATHER_ICONS, WifiOff } from '../ui/icons.tsx';
+import { Bot, Building, Maximize, Piece, Volume2, VolumeX, WEATHER_ICONS, WifiOff } from '../ui/icons.tsx';
 import { useCountdown, type Banner, type MoneyPop, type Stage } from '../ui/playback.ts';
 import { Qr } from '../ui/qr.tsx';
 import type { Snapshot } from '../ui/socket.ts';
@@ -325,9 +326,14 @@ export function Game({ stage, view, ctx }: { stage: Stage; view: Snapshot; ctx: 
               <Qr text={ctx.url} label="QR-код для возвращения в игру" />
               <div>
                 <span>Вернуться в игру</span>
-                <b>{ctx.code}</b>
+                <b class={ctx.web ? 'long' : ''}>{showCode(ctx.code)}</b>
               </div>
             </>
+          )}
+          {ctx.fullscreen && (
+            <button class="tv-icon" onClick={ctx.fullscreen} aria-label="Во весь экран">
+              <Maximize size="3.2rem" />
+            </button>
           )}
           <button class="tv-icon" onClick={ctx.toggleSound} aria-label={ctx.soundOn ? 'Выключить звук' : 'Включить звук'}>
             {ctx.soundOn ? <Volume2 size="3.2rem" /> : <VolumeX size="3.2rem" />}

@@ -13,6 +13,8 @@ export interface LinkHandlers {
   onOpen(): void;
   onMessage(m: ServerMessage): void;
   onStatus(s: LinkStatus): void;
+  /** Пояснение для игрока, пока связь не налажена. Пустая строка убирает его. */
+  onNotice?(text: string): void;
 }
 
 /** Держит соединение: переподключается сам и быстро просыпается вместе с телефоном. */

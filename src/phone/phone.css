@@ -172,6 +172,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outl
 .join-box label { display: block; font-weight: 600; margin-bottom: 16px; }
 .join-box input, .inline input { display: block; width: 100%; min-height: 54px; margin-top: 6px; padding: 8px 14px; border: 2px solid var(--ink); background: #fff; font-size: 20px; border-radius: 9px; }
 .join-box .join-code { font-family: var(--head); font-weight: 800; font-size: 38px; letter-spacing: .2em; text-align: center; }
+.join-box .join-code.long { font-size: 30px; letter-spacing: .1em; }
 .join-box input::placeholder { color: #8b958f; font-weight: 400; }
 .join-error { background: var(--bad-wash); border-radius: 9px; padding: 10px 12px; margin-bottom: 12px; font-size: 15px; }
 .join-note { text-align: center; font-size: 14px; color: var(--ink-2); margin-top: 10px; }

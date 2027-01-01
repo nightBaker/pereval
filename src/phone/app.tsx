@@ -3,6 +3,7 @@ import { PLAYER_COLORS } from '../shared/data.ts';
 import { waitingFor } from '../shared/engine.ts';
 import { finance } from '../shared/finance.ts';
 import type { ClientMessage } from '../shared/protocol.ts';
+import { cleanCode, CODE_LENGTH } from '../net/secret.ts';
 import { percent } from '../ui/format.ts';
 import { ChevronLeft, CircleHelp, Dices, Handshake, Piece, TrendingUp, Wallet } from '../ui/icons.tsx';
 import { usePlayback } from '../ui/playback.ts';
@@ -32,10 +33,19 @@ function readSaved(): Saved | null {
   }
 }
 
+/** Код из адреса в QR: #K7MP3XCT. Часть адреса после решётки браузер никуда не отправляет. */
+export function hashCode(): string {
+  const code = cleanCode(decodeURIComponent(location.hash.slice(1)));
+  return code.length === CODE_LENGTH ? code : '';
+}
+/** С какой партией связываться без сервера: из адреса, а если его нет, то последняя. */
+export const webCode = () => hashCode() || readSaved()?.code || '';
+
 type Tab = 'turn' | 'money' | 'assets' | 'people';
 
-export function PhoneApp({ open, demo }: { open: OpenLink; demo?: { code: string; name: string } }) {
-  const urlCode = demo?.code ?? /\/j\/(\d{4})/.exec(location.pathname)?.[1] ?? '';
+export function PhoneApp({ open, demo, web }: { open: OpenLink; demo?: { code: string; name: string }; web?: boolean }) {
+  const [urlCode] = useState(() => demo?.code ?? (web ? hashCode() : /\/j\/(\d{4})/.exec(location.pathname)?.[1] ?? ''));
+  const [notice, setNotice] = useState('');
   const [status, setStatus] = useState<LinkStatus>('connecting');
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -58,6 +68,8 @@ export function PhoneApp({ open, demo }: { open: OpenLink; demo?: { code: string
           setResuming(false);
           setError('');
           if (!demo) vault.set(STORE, JSON.stringify({ code: m.code, token: m.token }));
+          // Обновление страницы вернёт в ту же партию.
+          if (web) history.replaceState(null, '', `#${m.code}`);
         } else if (m.m === 'state') setSnap({ s: m.s, room: m.room, at: Date.now() });
         else if (m.m === 'error') {
           setError(m.text);
@@ -71,6 +83,7 @@ export function PhoneApp({ open, demo }: { open: OpenLink; demo?: { code: string
         }
       },
       onStatus: setStatus,
+      onNotice: setNotice,
     });
     link.current = l;
     return () => l.close();
@@ -86,6 +99,12 @@ export function PhoneApp({ open, demo }: { open: OpenLink; demo?: { code: string
   const send = (m: ClientMessage) => link.current?.send(m);
   const player = stage.view?.s.players.find((p) => p.id === me) ?? null;
 
+  const forget = () => {
+    vault.remove(STORE);
+    history.replaceState(null, '', location.pathname + location.search);
+    location.reload();
+  };
+
   let screen;
   if (me && stage.view && player) {
     const ctx = makeCtx(stage.view, player, stage.busy, send);
@@ -99,8 +118,18 @@ export function PhoneApp({ open, demo }: { open: OpenLink; demo?: { code: string
         </button>
       </div>
     );
-  } else if (me || resuming) screen = <div class="p-wait">{status === 'offline' ? 'Нет связи с игрой. Пробуем ещё раз.' : 'Возвращаемся в партию'}</div>;
-  else screen = <Join code={urlCode} error={error} online={status === 'online'} onJoin={(code, name) => (setError(''), send({ m: 'join', code, name }))} />;
+  } else if (me || resuming) {
+    screen = (
+      <div class="p-wait">
+        <p>{notice || (status === 'offline' ? 'Нет связи с игрой. Пробуем ещё раз.' : 'Возвращаемся в партию')}</p>
+        {web && notice && (
+          <button class="btn second" onClick={forget}>
+            Войти в другую партию
+          </button>
+        )}
+      </div>
+    );
+  } else screen = <Join code={urlCode} web={!!web} notice={notice} error={error} online={status === 'online'} onJoin={(code, name) => (setError(''), send({ m: 'join', code, name }))} />;
 
   return (
     <div class="phone">

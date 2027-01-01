@@ -31,9 +31,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: node scripts/demo.mjs
-      - run: node linktest/build.mjs
-      - run: mkdir -p site/tv && cp dist/demo.html site/index.html && cp linktest/dist/index.html site/tv/index.html
+      - run: node scripts/site.mjs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node dist/server.cjs",
     "build": "node scripts/build.mjs",
+    "site": "node scripts/site.mjs",
     "dev": "node scripts/build.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

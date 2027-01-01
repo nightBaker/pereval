@@ -18,5 +18,7 @@ define(Object, 'fromEntries', (list: Iterable<[string, unknown]>) => {
 // Preact 11 планирует перерисовку через queueMicrotask, а он появился только в Chromium 71.
 if (!window.queueMicrotask) window.queueMicrotask = (f: () => void) => void Promise.resolve().then(f);
 if (typeof (window as any).globalThis === 'undefined') (window as any).globalThis = window;
+// Партия без сервера идёт прямо в браузере телевизора, а копировать объекты он умеет только с Chromium 98.
+if (typeof window.structuredClone !== 'function') window.structuredClone = ((x: unknown) => JSON.parse(JSON.stringify(x))) as typeof structuredClone;
 
 export {};

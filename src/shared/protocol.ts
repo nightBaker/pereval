@@ -11,7 +11,8 @@ export type ClientMessage =
   | { m: 'kick'; id: PlayerId }
   | { m: 'auto'; id: PlayerId; on: boolean }
   | { m: 'start' }
-  | { m: 'rematch' }
+  /** force: закончить партию, которая ещё идёт. */
+  | { m: 'rematch'; force?: boolean }
   | { m: 'leave' }
   | { m: 'act'; a: Action; v: number }
   | { m: 'ping' };

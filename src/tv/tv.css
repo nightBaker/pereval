@@ -8,11 +8,15 @@ html, body { height: 100%; overflow: hidden; background: var(--felt-deep); }
 .tv-button:focus, .tv-icon:focus, .tv-link:focus { outline: .6rem solid var(--gold); outline-offset: .4rem; }
 .tv-button:hover { background: var(--go-deep); }
 .tv-link { text-decoration: underline; text-underline-offset: .3em; font-size: 2.1rem; }
-.tv-icon { padding: 1rem; margin-left: auto; }
+.tv-icon { padding: 1rem; }
+.tv-icon + .tv-icon { margin-left: 1rem; }
 .tv-note { position: absolute; left: 50%; bottom: 4rem; transform: translateX(-50%); background: var(--paper); border: .3rem solid var(--ink); border-radius: 1rem; padding: 1.4rem 2.6rem; font-size: 2.6rem; z-index: 40; }
 .tv-wait { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .tv-wait .wordmark { background: var(--board); border: .4rem solid var(--ink); border-radius: 1.6rem; padding: 3rem 6rem; font-size: 14rem; }
-.tv-wait p { font-size: 3.2rem; color: #fff; margin-top: 4rem; }
+.tv-wait p { font-size: 3.2rem; color: #fff; margin-top: 4rem; max-width: 120rem; text-align: center; }
+.tv-choice { display: flex; margin-top: 4rem; }
+.tv-choice .tv-button + .tv-button { margin-left: 2.4rem; }
+.tv-button.second { background: var(--paper); color: var(--ink); }
 
 /* ── Доска ─────────────────────────────────────────────────────────────────── */
 .game, .lobby { height: 100%; padding: 2rem; display: grid; grid-template-columns: 104rem 1fr; grid-gap: 2rem; }
@@ -185,6 +189,8 @@ html, body { height: 100%; overflow: hidden; background: var(--felt-deep); }
 .side-foot .qr { width: 12.4rem; height: 12.4rem; }
 .demo-note { font-size: 2.3rem; padding: 2rem 1.4rem; }
 .side-foot > div { display: flex; align-items: baseline; margin-left: 1.4rem; font-size: 2.2rem; line-height: 1.2; }
+.side-foot b.long { font-size: 4.2rem; }
+.side-foot .tv-icon:first-of-type { margin-left: auto; }
 .side-foot b { font-family: var(--head); font-weight: 800; font-size: 5rem; line-height: 1; margin-left: 1.6rem; }
 
 .timer { position: absolute; left: 2rem; top: .2rem; width: 104rem; height: 1.1rem; background: rgba(255, 255, 255, .35); z-index: 10; }
@@ -200,14 +206,17 @@ html, body { height: 100%; overflow: hidden; background: var(--felt-deep); }
 .lobby-demo p + p { margin-top: 2rem; }
 .lobby-how { width: 28rem; border-left: .3rem solid var(--ink); padding: 2rem 2.2rem; display: flex; flex-direction: column; justify-content: center; font-size: 2.7rem; line-height: 1.25; }
 .lobby-or { color: var(--ink-2); font-size: 2.2rem; margin-top: 1.6rem; }
-.lobby-url { font-weight: 600; font-size: 2.3rem; word-break: break-all; }
+.lobby-url { font-weight: 600; font-size: 2.2rem; overflow-wrap: break-word; }
 .lobby-code { font-family: var(--head); font-weight: 800; font-size: 8.4rem; line-height: 1; color: var(--brand); }
+.lobby-code.long { font-size: 7.6rem; line-height: .95; }
 .lobby-foot { font-size: 2.1rem; text-align: center; }
 .lobby-foot .tv-link { display: block; margin: .4rem auto 0; }
 
 .lobby-list { background: var(--paper); border: .3rem solid var(--ink); border-radius: 1.2rem; display: flex; flex-direction: column; }
 .lobby-list > header { display: flex; align-items: baseline; justify-content: space-between; padding: 2.2rem 2.8rem 1.8rem; border-bottom: .3rem solid var(--ink); }
 .lobby-list h2 { font-size: 4.6rem; }
+.lobby-list > header .tv-link { order: -1; margin: 0 auto 0 3rem; }
+.lobby-list > header h2 { order: -2; }
 .lobby-list ol { list-style: none; flex: 1; display: flex; flex-direction: column; }
 .lobby-list li { flex: 1; display: flex; align-items: center; border-bottom: .15rem solid var(--hair); padding: 0 2.8rem; }
 .lobby-list li .piece, .seat-spot { font-size: 6.6rem; margin-right: 2rem; }

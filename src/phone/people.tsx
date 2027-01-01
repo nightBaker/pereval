@@ -85,6 +85,15 @@ export function People({ ctx }: { ctx: Ctx }) {
       </section>
 
       {host && playing && <SettingsBox ctx={ctx} lobby={false} />}
+      {host && playing && (
+        <section class="box">
+          <h3>Начать всё сначала</h3>
+          <p class="box-note">Эта партия закончится без победителя, все вернутся к столу.</p>
+          <button class="btn small second" onClick={() => (sure === 'rematch' ? send({ m: 'rematch', force: true }) : setSure('rematch'))}>
+            {sure === 'rematch' ? 'Точно закончить для всех?' : 'Закончить партию'}
+          </button>
+        </section>
+      )}
       {playing && needsClip() && (
         <section class="box">
           <h3>Этот телефон</h3>

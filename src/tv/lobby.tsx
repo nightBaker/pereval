@@ -1,4 +1,5 @@
 import { MAX_PLAYERS, peakById, professionById } from '../shared/data.ts';
+import { showCode } from '../net/secret.ts';
 import { plural } from '../ui/format.ts';
 import { Bot, Mark, Piece } from '../ui/icons.tsx';
 import { Qr } from '../ui/qr.tsx';
@@ -37,14 +38,26 @@ export function Lobby({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
                 <div class="lobby-how">
                   <p>Наведите камеру телефона на код</p>
                   <p class="lobby-or">или откройте</p>
-                  <p class="lobby-url">{ctx.url.replace(/^https?:\/\//, '').replace(/\/j\/\d+$/, '/p')}</p>
+                  <p class="lobby-url">
+                    {ctx.url
+                      .replace(/^https?:\/\//, '')
+                      .replace(ctx.web ? /\/?#.*$/ : /\/j\/\d+$/, ctx.web ? '' : '/p')
+                      .split('/')
+                      .map((part, i) => (
+                        <>
+                          {i > 0 && '/'}
+                          {i > 0 && <wbr />}
+                          {part}
+                        </>
+                      ))}
+                  </p>
                   <p class="lobby-or">и введите</p>
-                  <p class="lobby-code">{ctx.code}</p>
+                  <p class={`lobby-code ${ctx.web ? 'long' : ''}`}>{showCode(ctx.code)}</p>
                 </div>
               </div>
             )}
             <div class="lobby-foot">
-              <span>{ctx.demo ? 'Всё работает прямо на этой странице.' : 'Телефоны и телевизор должны быть в одной сети.'}</span>
+              <span class={ctx.notice ? 'bad' : ''}>{ctx.notice || (ctx.demo ? 'Всё работает прямо на этой странице.' : ctx.web ? 'Телефонам нужен только интернет. Не закрывайте эту страницу, игра живёт на ней.' : 'Телефоны и телевизор должны быть в одной сети.')}</span>
               {ctx.urls.length > 1 && (
                 <button class="tv-link" onClick={ctx.nextUrl}>
                   Телефон не открывает? Другой адрес
@@ -61,6 +74,11 @@ export function Lobby({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
           <span>
             {s.players.length} из {MAX_PLAYERS}
           </span>
+          {ctx.fullscreen && (
+            <button class="tv-link" onClick={ctx.fullscreen}>
+              Во весь экран
+            </button>
+          )}
         </header>
         <ol>
           {seats.map((p, i) => {
@@ -99,7 +117,7 @@ export function Lobby({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
             <span>{mode.text}</span>
           </div>
           {enough && ctx.control ? (
-            <button class="tv-button" autoFocus onClick={() => ctx.send({ m: 'start' })}>
+            <button class="tv-button" autoFocus onClick={() => (ctx.fullscreen?.(), ctx.send({ m: 'start' }))}>
               Начать
             </button>
           ) : (
