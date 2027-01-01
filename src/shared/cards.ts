@@ -17,7 +17,7 @@ const small = (kind: AssetKind, price: number, down: number, flow: number, title
 const gamble = (cost: number, need: number, win: number, title: string, text: string): GambleCard => ({ id: sid(), type: 'gamble', cost, need, win, title, text });
 const notice = (effect: MarketEffect, title: string, text: string): NoticeCard => ({ id: sid(), type: 'notice', effect, title, text });
 
-// ─── Тропа: сделки до 5 000 ──────────────────────────────────────────────────
+// ─── Малые сделки: до 5 000 ──────────────────────────────────────────────────
 
 export const SMALL_DECK: (StockCard | AssetCard | GambleCard | NoticeCard)[] = [
   stock('SOYKA', 5, 'Забастовка пилотов', 'Самолёты стоят, инвесторы нервничают, кофе в аэропорту закончился.'),
@@ -77,7 +77,7 @@ export const SMALL_DECK: (StockCard | AssetCard | GambleCard | NoticeCard)[] = [
   notice({ do: 'repair', kind: 'studio', cost: 300 }, 'Прорвало трубу', 'Владельцы студий оплачивают новую сантехнику.'),
 ];
 
-// ─── Маршрут: крупные сделки ─────────────────────────────────────────────────
+// ─── Крупные сделки ──────────────────────────────────────────────────────────
 
 const bid = seq('b');
 const big = (kind: AssetKind, price: number, down: number, flow: number, title: string, text: string, units?: number): AssetCard => ({ id: bid(), type: 'asset', kind, price, down, flow, title, text, ...(units ? { units } : {}) });
@@ -304,12 +304,3 @@ export function cardById(id: string): AnyCard {
   if (!card) throw new Error(`Нет карточки ${id}`);
   return card;
 }
-
-export const DECK_TITLES: Record<DeckId, string> = {
-  small: 'Тропа',
-  big: 'Маршрут',
-  market: 'Рынок',
-  want: 'Хотелка',
-  project: 'Проект',
-  event: 'Событие',
-};

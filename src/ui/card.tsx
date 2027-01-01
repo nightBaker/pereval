@@ -6,12 +6,12 @@ import { money, percent } from './format.ts';
 import { ASSET_ICONS, SPACE_COLORS, SPACE_ICONS, TrendingUp } from './icons.tsx';
 
 export const DECK_LOOK: Record<DeckId, { title: string; color: string }> = {
-  small: { title: 'Сделка: тропа', color: '#A0148E' },
-  big: { title: 'Сделка: маршрут', color: '#A0148E' },
-  market: { title: 'Рынок', color: '#1467C8' },
-  want: { title: 'Хотелка', color: '#D94A00' },
-  project: { title: 'Проект', color: '#1467C8' },
-  event: { title: 'Событие', color: '#D94A00' },
+  small: { title: 'Малая сделка', color: '#1F5FAF' },
+  big: { title: 'Крупная сделка', color: '#5B2A86' },
+  market: { title: 'Рынок', color: '#14708F' },
+  want: { title: 'Хотелка', color: '#C94A06' },
+  project: { title: 'Проект', color: '#1F5FAF' },
+  event: { title: 'Событие', color: '#C94A06' },
 };
 
 export interface Fact {
@@ -161,7 +161,7 @@ export function CardSheet({ id, deck, s, p }: { id: string; deck: DeckId; s: Pub
   );
 }
 
-/** Лист пункта без карточки: касса, семья, гроза и так далее. */
+/** Лист клетки без карточки: касса, семья, гроза и так далее. */
 export function SpaceSheet({ space, text }: { space: ValleySpace | PlateauSpace; text?: string }) {
   const Icon = SPACE_ICONS[space];
   return (

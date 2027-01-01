@@ -7,13 +7,12 @@ const out = 'dist/public';
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync(`${out}/fonts`, { recursive: true });
 
-for (const [pkg, short, weights] of [['sofia-sans-extra-condensed', 'sofia', [700, 900]], ['golos-text', 'golos', [400, 600]]]) {
+for (const [pkg, short, weights] of [['jost', 'jost', [600, 800]], ['golos-text', 'golos', [400, 600]]]) {
   for (const w of weights) {
     for (const [set, tag] of [['cyrillic', 'cyr'], ['latin', 'lat']]) fs.copyFileSync(`node_modules/@fontsource/${pkg}/files/${pkg}-${set}-${w}-normal.woff2`, `${out}/fonts/${short}-${w}-${tag}.woff2`);
   }
   fs.copyFileSync(`node_modules/@fontsource/${pkg}/LICENSE`, `${out}/fonts/${short}-LICENSE.txt`);
 }
-fs.copyFileSync('assets/map.svg', `${out}/map.svg`);
 fs.copyFileSync('assets/icon.svg', `${out}/icon.svg`);
 
 // Лицензии всего, что попало в сборку.
@@ -31,8 +30,8 @@ const page = (name, title, viewport) => `<!DOCTYPE html>
 <meta charset="utf-8">
 <title>${title}</title>
 <meta name="viewport" content="${viewport}">
-<meta name="theme-color" content="#ffffff">
-<meta name="description" content="Перевал: игра о деньгах и свободе. Карта на телевизоре, ходы на телефонах.">
+<meta name="theme-color" content="#14513f">
+<meta name="description" content="Перевал: игра о деньгах и свободе. Поле на телевизоре, ходы на телефонах.">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/${name}.css">
 </head>

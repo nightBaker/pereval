@@ -1,77 +1,63 @@
+import type { ComponentChildren } from 'preact';
 import { memo } from 'preact/compat';
-import { PEAKS, PEAK_SPACES, PLATEAU, PLAYER_COLORS, SPACE_INFO, VALLEY } from '../shared/data.ts';
-import { MAP_H, MAP_W, PASS, PLATEAU_POINTS, VALLEY_POINTS, type Point } from '../shared/track.ts';
-import type { PlateauSpace, Player, PublicState, TrackId, ValleySpace } from '../shared/types.ts';
-import { Prism, SPACE_COLORS, SPACE_ICONS } from '../ui/icons.tsx';
+import { PEAKS, PEAK_SPACES, PLATEAU, PLAYER_COLORS, SPACE_INFO, VALLEY, streetAt } from '../shared/data.ts';
+import { PLATEAU_CELLS, VALLEY_CELLS, seat, type Cell } from '../shared/track.ts';
+import type { PublicState } from '../shared/types.ts';
+import { Mark, Piece, SPACE_COLORS, SPACE_ICONS } from '../ui/icons.tsx';
 import type { Walk } from '../ui/playback.ts';
 
-const R = 30;
+const rem = (n: number) => `${Math.round(n * 10) / 100}rem`;
+const box = (c: Cell) => ({ left: rem(c.x), top: rem(c.y), width: rem(c.w), height: rem(c.h) });
 
-/** Линии дистанции не заходят внутрь кружков, как на настоящей спортивной карте. */
-function legs(points: Point[]): string {
-  let d = '';
-  points.forEach((a, i) => {
-    const b = points[(i + 1) % points.length];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const k = (R + 3) / len;
-    const f = (n: number) => n.toFixed(1);
-    d += `M${f(a[0] + (b[0] - a[0]) * k)} ${f(a[1] + (b[1] - a[1]) * k)}L${f(b[0] - (b[0] - a[0]) * k)} ${f(b[1] - (b[1] - a[1]) * k)}`;
-  });
-  return d;
-}
-const COURSE = legs(VALLEY_POINTS) + legs(PLATEAU_POINTS);
-const PASS_LINE = PASS.map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join('');
-
-const LABELS: { x: number; y: number; text: string; kind: 'water' | 'place' | 'area' }[] = [
-  { x: 432, y: 826, text: 'р. Получка', kind: 'water' },
-  { x: 1008, y: 796, text: 'оз. Заначка', kind: 'water' },
-  { x: 1160, y: 860, text: 'бол. Рассрочка', kind: 'water' },
-  { x: 560, y: 704, text: 'Сберегинск', kind: 'place' },
-  { x: 1010, y: 240, text: 'оз. Тихое', kind: 'water' },
-];
-
-const Ring = memo(function Ring({ full }: { full: boolean }) {
-  const nodes: { key: string; p: Point; space: ValleySpace | PlateauSpace; dim: boolean }[] = [
-    ...VALLEY.map((space, i) => ({ key: `v${i}`, p: VALLEY_POINTS[i], space, dim: false })),
-    ...PLATEAU.map((space, i) => ({ key: `p${i}`, p: PLATEAU_POINTS[i], space, dim: !full })),
-  ];
+/** Внешний круг. У сделок цветная полоса квартала со стороны середины, у остальных крупный знак. */
+const Valley = memo(function Valley() {
   return (
-    <svg class="ring" viewBox={`0 0 ${MAP_W} ${MAP_H}`} aria-hidden="true">
-      {LABELS.map((l) => (
-        <text key={l.text} x={l.x} y={l.y} class={`map-label ${l.kind}`} text-anchor="middle">
-          {l.text}
-        </text>
-      ))}
-      <path d={COURSE} class="course" />
-      <path d={PASS_LINE} class="course pass" />
-      {nodes.map(({ key, p: [x, y], space, dim }) => {
+    <>
+      {VALLEY.map((space, i) => {
+        const cell = VALLEY_CELLS[i];
+        const street = streetAt(i);
         const Icon = SPACE_ICONS[space];
+        const corner = cell.side === 'corner';
         return (
-          <g key={key} opacity={dim ? 0.55 : 1}>
-            <circle cx={x} cy={y} r={R} class="node" />
-            {(space === 'peak' || key === 'v0') && <circle cx={x} cy={y} r={R - 6} class="node-inner" />}
-            <Icon x={x - 17} y={y - 17} size={34} color={SPACE_COLORS[space]} strokeWidth={2.3} />
-          </g>
+          <div key={i} class={`cell ${cell.side} ${street ? 'street' : space}`} style={box(cell)}>
+            {street && <i class="band" style={{ background: street.color }} />}
+            <div class="cell-in">
+              {street ? (
+                <>
+                  <b>{street.name}</b>
+                  <Icon size="3.4rem" color={SPACE_COLORS.deal} strokeWidth={2} />
+                  <span>Сделка</span>
+                </>
+              ) : (
+                <>
+                  <Icon size={corner ? '6rem' : '5rem'} color={SPACE_COLORS[space]} strokeWidth={corner ? 1.9 : 2} />
+                  <b>{SPACE_INFO[space].title}</b>
+                  {corner && <span>{i === 0 ? '← Старт' : 'Ваш поток'}</span>}
+                </>
+              )}
+            </div>
+          </div>
         );
       })}
-    </svg>
+    </>
   );
 });
 
-/** Подписи вершин: снаружи кольца, чтобы не закрывать пункты. */
-function PeakNames({ s }: { s: PublicState }) {
+/** Внутренний круг. Вершина игрока помечена его цветом. */
+function Plateau({ s }: { s: PublicState }) {
   return (
     <>
-      {PEAKS.map((peak, i) => {
-        const [x, y] = PLATEAU_POINTS[PEAK_SPACES[i]];
-        const owner = s.players.find((p) => p.peakId === peak.id && !p.left);
-        // У боковых пунктов подпись внутри кольца, у остальных над или под ним.
-        const place =
-          x > 1230 ? { left: x - 40, top: y, shift: 'translate(-100%, -50%)' } : y < 240 ? { left: x, top: y - 36, shift: 'translate(-50%, -100%)' } : { left: x, top: y + 36, shift: 'translate(-50%, 0)' };
+      {PLATEAU.map((space, i) => {
+        const Icon = SPACE_ICONS[space];
+        const peak = PEAKS[PEAK_SPACES.indexOf(i)];
+        const owner = peak && s.players.find((p) => p.peakId === peak.id && !p.left);
+        const c = owner ? PLAYER_COLORS[owner.color] : null;
         return (
-          <div key={peak.id} class={`peak ${owner ? 'owned' : ''}`} style={{ left: `${place.left / 10}rem`, top: `${place.top / 10}rem`, transform: place.shift }}>
-            {owner && <i style={{ background: PLAYER_COLORS[owner.color].hex }} />}
-            {peak.name}
+          <div key={i} class={`cell up ${PLATEAU_CELLS[i].side} ${space}`} style={{ ...box(PLATEAU_CELLS[i]), ...(c ? { background: c.hex, color: c.ink } : {}) }}>
+            <div class="cell-in">
+              <Icon size="3.2rem" color={c ? c.ink : SPACE_COLORS[space]} strokeWidth={2.1} />
+              <b>{peak ? peak.name : SPACE_INFO[space].title}</b>
+            </div>
           </div>
         );
       })}
@@ -79,61 +65,56 @@ function PeakNames({ s }: { s: PublicState }) {
   );
 }
 
-const VALLEY_LEGEND: ValleySpace[] = ['pay', 'deal', 'market', 'want', 'school', 'rest', 'family', 'storm'];
-const PLATEAU_LEGEND: PlateauSpace[] = ['income', 'project', 'peak', 'event', 'slide', 'audit', 'fund'];
+export const DECKS = [
+  { title: 'Малые сделки', color: '#1F5FAF' },
+  { title: 'Крупные сделки', color: '#5B2A86' },
+  { title: 'Рынок', color: '#14708F' },
+  { title: 'Хотелки', color: '#C94A06' },
+];
 
-function Legend({ track }: { track: TrackId }) {
-  const list = track === 'valley' ? VALLEY_LEGEND : PLATEAU_LEGEND;
+/** Середина доски без карточки: название игры и колоды рубашкой вверх. */
+export function Middle({ children }: { children?: ComponentChildren }) {
   return (
-    <div class={`legend legend-${track}`}>
-      {list.map((space) => {
-        const Icon = SPACE_ICONS[space];
-        return (
-          <span key={space}>
-            <Icon size="2.8rem" color={SPACE_COLORS[space]} strokeWidth={2.3} />
-            {SPACE_INFO[space].title}
-          </span>
-        );
-      })}
+    <div class="middle">
+      <div class="wordmark">
+        <Mark class="mark" />
+        <h1>Перевал</h1>
+      </div>
+      {children}
+      <div class="decks">
+        {DECKS.map((d) => (
+          <div key={d.title} class="deck" style={{ '--deck': d.color }}>
+            <span>{d.title}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-/** Места фишек на одном пункте: до четырёх в ряд над кружком, остальные вторым рядом. */
-function offset(i: number, n: number): Point {
-  const row = Math.floor(i / 4);
-  const inRow = Math.min(4, n - row * 4);
-  return [(i - row * 4 - (inRow - 1) / 2) * 32, -34 - row * 34];
-}
-
-export function Board({ s, walk, full }: { s: PublicState; walk: Walk | null; full: boolean }) {
-  const place = (p: Player) => (walk && walk.p === p.id ? walk : { track: p.track, pos: p.pos });
+export function Board({ s, walk, full, children }: { s: PublicState; walk?: Walk | null; full: boolean; children?: ComponentChildren }) {
   const here = s.players.filter((p) => !p.left);
+  const place = new Map(here.map((p) => [p.id, walk && walk.p === p.id ? walk : { track: p.track, pos: p.pos }]));
   const groups: Record<string, string[]> = {};
-  for (const p of here) {
-    const w = place(p);
-    const key = `${w.track}${w.pos}`;
-    groups[key] = [...(groups[key] ?? []), p.id];
-  }
-  const someoneUp = here.some((p) => p.track === 'plateau');
+  for (const [id, w] of place) (groups[`${w.track}${w.pos}`] = groups[`${w.track}${w.pos}`] ?? []).push(id);
+  const cellOf = (w: { track: string; pos: number }) => (w.track === 'valley' ? VALLEY_CELLS : PLATEAU_CELLS)[w.pos];
+  const active = s.phase === 'play' ? place.get(s.turn.player) : undefined;
   return (
     <div class="board">
-      <Ring full={full} />
-      {full && <PeakNames s={s} />}
-      <Legend track={someoneUp && full ? 'plateau' : 'valley'} />
+      <Valley />
+      {full && <Plateau s={s} />}
+      {active && <div class="spot" style={box(cellOf(active))} />}
       {here.map((p) => {
-        const w = place(p);
+        const w = place.get(p.id)!;
         const mates = groups[`${w.track}${w.pos}`];
-        const [x, y] = (w.track === 'valley' ? VALLEY_POINTS : PLATEAU_POINTS)[w.pos];
-        const [dx, dy] = offset(mates.indexOf(p.id), mates.length);
-        const c = PLAYER_COLORS[p.color];
-        const on = s.turn.player === p.id;
+        const at = seat(cellOf(w), w.track === 'valley' && streetAt(w.pos) ? 'above' : 'below', mates.indexOf(p.id), mates.length);
         return (
-          <div key={p.id} class={`token ${on ? 'on' : ''}`} style={{ transform: `translate(${(x + dx) / 10}rem, ${(y + dy) / 10}rem)` }}>
-            <Prism color={c.hex} ink={c.ink} name={p.name} />
+          <div key={p.id} class={`token ${s.phase === 'play' && s.turn.player === p.id ? 'on' : ''}`} style={{ transform: `translate(${rem(at.x)}, ${rem(at.y)})`, fontSize: rem(at.size) }}>
+            <Piece color={p.color} />
           </div>
         );
       })}
+      {children}
     </div>
   );
 }

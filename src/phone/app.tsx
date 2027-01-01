@@ -4,7 +4,7 @@ import { waitingFor } from '../shared/engine.ts';
 import { finance } from '../shared/finance.ts';
 import type { ClientMessage } from '../shared/protocol.ts';
 import { percent } from '../ui/format.ts';
-import { ChevronLeft, CircleHelp, Flag, Handshake, Prism, TrendingUp, Wallet } from '../ui/icons.tsx';
+import { ChevronLeft, CircleHelp, Dices, Handshake, Piece, TrendingUp, Wallet } from '../ui/icons.tsx';
 import { usePlayback } from '../ui/playback.ts';
 import { vault, type Link, type LinkStatus, type OpenLink, type Snapshot } from '../ui/socket.ts';
 import { useWakeLock } from '../ui/wake.ts';
@@ -134,8 +134,8 @@ function Play({ ctx, dice, walking }: { ctx: Ctx; dice: ReturnType<typeof usePla
 
   const color = PLAYER_COLORS[me.color];
   const f = finance(s, me);
-  const tabs: { id: Tab; title: string; Icon: typeof Flag }[] = [
-    { id: 'turn', title: 'Ход', Icon: Flag },
+  const tabs: { id: Tab; title: string; Icon: typeof Dices }[] = [
+    { id: 'turn', title: 'Ход', Icon: Dices },
     { id: 'money', title: 'Финансы', Icon: Wallet },
     { id: 'assets', title: me.plateau ? 'Проекты' : 'Имущество', Icon: Handshake },
     { id: 'people', title: 'Игроки', Icon: TrendingUp },
@@ -158,20 +158,15 @@ function Play({ ctx, dice, walking }: { ctx: Ctx; dice: ReturnType<typeof usePla
   return (
     <>
       <header class="p-head" style={{ '--pc': color.hex }}>
-        <Prism color={color.hex} ink={color.ink} name={me.name} />
+        <Piece color={me.color} />
         <div class="p-head-main">
           <span class="p-name">{me.name}</span>
           <span class="p-free">
-            {me.plateau ? (
-              `Плато, доход ${$(me.plateau.income)}`
-            ) : (
-              <>
-                <span>Свобода {percent(f.freedom)},</span> <span>поток {$(f.cashflow, true)}</span>
-              </>
-            )}
+            <span>{me.plateau ? 'Плато' : `Свобода ${percent(f.freedom)}`}</span>
+            <span>{me.plateau ? `доход ${$(me.plateau.income, true)}` : `поток ${$(f.cashflow, true)}`}</span>
           </span>
         </div>
-        <b class={`p-cash ${me.cash < 0 ? 'bad' : ''}`}>{$(me.cash)}</b>
+        <b class={`p-cash ${me.cash < 0 ? 'bad' : ''} ${$(me.cash).length > 10 ? 'long' : ''}`}>{$(me.cash)}</b>
         <button class="p-help" aria-label="Правила" onClick={() => setHelp(true)}>
           <CircleHelp size={24} />
         </button>

@@ -1,24 +1,24 @@
-import { PEAK_COST, PLAYER_COLORS, WEATHER, peakById, professionById } from '../shared/data.ts';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { ASSET_INFO, PEAK_COST, PLAYER_COLORS, WEATHER, peakById, professionById } from '../shared/data.ts';
 import { waitingFor } from '../shared/engine.ts';
 import { finance } from '../shared/finance.ts';
 import type { Player, PublicState } from '../shared/types.ts';
 import { CardSheet, SpaceSheet, spaceAt } from '../ui/card.tsx';
 import { Die } from '../ui/dice.tsx';
 import { clock, fill, money, percent, plural } from '../ui/format.ts';
-import { Bot, Prism, Volume2, VolumeX, WEATHER_ICONS, WifiOff } from '../ui/icons.tsx';
+import { Bot, Building, Piece, Volume2, VolumeX, WEATHER_ICONS, WifiOff } from '../ui/icons.tsx';
 import { useCountdown, type Banner, type MoneyPop, type Stage } from '../ui/playback.ts';
 import { Qr } from '../ui/qr.tsx';
 import type { Snapshot } from '../ui/socket.ts';
 import type { TvContext } from './app.tsx';
-import { Board } from './board.tsx';
+import { Board, DECKS, Middle } from './board.tsx';
 
 const byId = (s: PublicState, id: string) => s.players.find((p) => p.id === id)!;
 
 function Name({ p }: { p: Player }) {
-  const c = PLAYER_COLORS[p.color];
   return (
     <span class="who">
-      <Prism color={c.hex} ink={c.ink} name={p.name} />
+      <Piece color={p.color} />
       {p.name}
     </span>
   );
@@ -34,7 +34,7 @@ function prompt(s: PublicState): string {
       if (p.track === 'valley' && finance(s, p).free) return 'Перевал открыт! Переходить или бросать?';
       return p.freeDice > 0 ? 'Выбирает, сколько кубиков бросить' : 'Бросает кубик на телефоне';
     case 'chooseDeck':
-      return 'Выбирает колоду: тропа или маршрут';
+      return 'Выбирает, какую сделку искать';
     case 'pickCard':
       return 'Аналитика: выбирает одну сделку из двух';
     case 'deal':
@@ -77,16 +77,33 @@ function Waiting({ s }: { s: PublicState }) {
   );
 }
 
-function Table({ stage, s, currency }: { stage: Stage; s: PublicState; currency: PublicState['settings']['currency'] }) {
+/** Карточка всегда помещается в середину доски: если текста много, она вся становится мельче. */
+function useFit(key: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const room = el?.parentElement;
+    if (!el || !room) return;
+    for (let k = 100; k >= 55; k -= 5) {
+      el.style.fontSize = `${k}%`;
+      if (el.offsetHeight <= room.clientHeight) break;
+    }
+  }, [key]);
+  return ref;
+}
+
+function Table({ s }: { s: PublicState }) {
   const t = s.turn;
+  const currency = s.settings.currency;
   const p = byId(s, t.player);
   const actor = byId(s, t.actor) ?? p;
   const broke = s.players.find((x) => !x.left && x.cash < 0);
-  if (stage.busy || stage.dice || stage.walk) return null;
+  const several = !!broke || t.stage === 'market' || t.stage === 'auction' || (t.stage === 'deal' && t.pending.length > 1);
+  const ref = useFit(`${t.no}${t.stage}${t.card?.id ?? ''}${t.actor}${t.result?.text ?? ''}${several ? waitingFor(s).length : 0}`);
 
   const sheet = t.card ? (
     <CardSheet id={t.card.id} deck={t.card.deck} s={s} p={actor} />
-  ) : t.stage === 'roll' ? null : t.stage === 'pickCard' ? (
+  ) : t.stage === 'pickCard' ? (
     <SpaceSheet space="deal" text="Две карточки видит только тот, кто ходит." />
   ) : (
     <SpaceSheet
@@ -94,25 +111,39 @@ function Table({ stage, s, currency }: { stage: Stage; s: PublicState; currency:
       text={t.stage === 'peak' ? `«${peakById(p.peakId).name}»: ${peakById(p.peakId).dream.toLowerCase()}. ${peakById(p.peakId).text}` : t.result && t.stage === 'end' ? fill(t.result.text, currency) : undefined}
     />
   );
-
-  if (!sheet) {
-    return (
-      <div class="call" key={`call${t.no}`}>
-        <Name p={broke ?? p} />
-        <p>{broke ? 'В минусе: берёт кредит или продаёт имущество' : prompt(s)}</p>
-      </div>
-    );
-  }
-  const several = !!broke || t.stage === 'market' || t.stage === 'auction' || (t.stage === 'deal' && t.pending.length > 1);
   return (
-    <div class="table" key={`${t.no}${t.card?.id ?? spaceAt(p)}`}>
+    <div class="table" ref={ref} key={`${t.no}${t.card?.id ?? spaceAt(p)}`}>
       <div class="table-who">
-        <Name p={actor} />
-        <span>{prompt(s)}</span>
+        <Piece color={actor.color} />
+        <div>
+          <b>{actor.name}</b>
+          <span>{prompt(s)}</span>
+        </div>
       </div>
-      {sheet}
+      {t.stage === 'chooseDeck' ? (
+        <div class="decks choose">
+          {DECKS.slice(0, 2).map((d) => (
+            <div key={d.title} class="deck" style={{ '--deck': d.color }}>
+              <span>{d.title}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        sheet
+      )}
       {t.card && t.result && <div class={`table-result ${t.result.tone}`}>{fill(t.result.text, currency)}</div>}
       {several && <Waiting s={s} />}
+    </div>
+  );
+}
+
+/** Чей ход: показывается между колодами, пока карточки нет. */
+function Call({ s }: { s: PublicState }) {
+  const broke = s.players.find((x) => !x.left && x.cash < 0);
+  return (
+    <div class="call" key={`call${s.turn.no}`}>
+      <Name p={broke ?? byId(s, s.turn.player)} />
+      <p>{broke ? 'В минусе: берёт кредит или продаёт имущество' : prompt(s)}</p>
     </div>
   );
 }
@@ -168,33 +199,52 @@ function Weather({ s }: { s: PublicState }) {
   );
 }
 
+/** Имущество игрока: домики за недвижимость, конторы за бизнес и проекты, как на настоящей доске. */
+function Estate({ p }: { p: Player }) {
+  const all = p.plateau ? p.plateau.projects.map((x) => ({ id: x.id, group: 'business' as const })) : p.holdings.map((h) => ({ id: h.id, group: ASSET_INFO[h.kind].group }));
+  const shares = !p.plateau && Object.keys(p.stocks).length > 0;
+  const list = all.slice(0, shares ? 5 : 8);
+  if (p.left) return <span class="estate" />;
+  if (!all.length && !shares) return <span class="estate none">{p.plateau ? 'Проектов пока нет' : 'Имущества пока нет'}</span>;
+  return (
+    <span class="estate">
+      {list.map((h) => (
+        <Building key={h.id} group={h.group} />
+      ))}
+      {all.length > list.length && <b>+{all.length - list.length}</b>}
+      {shares && <em>акции</em>}
+    </span>
+  );
+}
+
 function Row({ p, s, online, pop }: { p: Player; s: PublicState; online: boolean; pop: MoneyPop | null }) {
   const c = s.settings.currency;
-  const color = PLAYER_COLORS[p.color];
   const f = finance(s, p);
   const up = !!p.plateau;
   const ratio = up ? Math.min(1, Math.max(0, p.cash) / PEAK_COST) : Math.min(1, f.freedom);
   const open = !up && f.free;
+  const cash = money(p.cash, c);
   return (
     <li class={`row ${s.turn.player === p.id ? 'on' : ''} ${p.left ? 'left' : ''}`}>
-      <Prism color={color.hex} ink={color.ink} name={p.name} />
-      <div class="row-main">
-        <div class="row-top">
-          <b>{p.name}</b>
-          <span class="row-job">
-            <i>{p.left ? 'Вышел из игры' : professionById(p.professionId)?.title}</i>
-            {p.bot ? <Bot size="2rem" /> : !online && !p.left ? <WifiOff size="2rem" /> : null}
-            {p.skip > 0 && !p.left ? <em>пропуск: {p.skip}</em> : null}
-          </span>
-          <span class={`row-cash ${p.cash < 0 ? 'bad' : ''}`}>{money(p.cash, c)}</span>
-        </div>
+      <Piece color={p.color} />
+      <div class="row-who">
+        <b>{p.name}</b>
+        <span class="row-job">
+          <i>{p.left ? 'Вышел из игры' : professionById(p.professionId)?.title}</i>
+          {p.bot ? <Bot size="2rem" /> : !online && !p.left ? <WifiOff size="2rem" /> : null}
+          {p.skip > 0 && !p.left ? <em>пропуск: {p.skip}</em> : null}
+        </span>
+      </div>
+      <div class="row-goal">
+        <div class="row-sub">{up ? `До вершины ${percent(ratio)}` : open ? 'Перевал открыт' : `Свобода ${percent(f.freedom)}`}</div>
         <div class={`meter ${open ? 'open' : ''}`}>
           <i style={{ width: `${ratio * 100}%` }} />
         </div>
-        <div class="row-sub">
-          <span>{up ? `До вершины ${percent(ratio)}` : open ? 'Перевал открыт' : `Свобода ${percent(f.freedom)}`}</span>
-          <span>{up ? `доход ${money(p.plateau!.income, c, true)}` : `поток ${money(f.cashflow, c, true)}`}</span>
-        </div>
+        <Estate p={p} />
+      </div>
+      <div class="row-money">
+        <b class={`bill ${p.cash < 0 ? 'bad' : ''} ${cash.length > 10 ? 'long' : ''}`}>{cash}</b>
+        <span>{up ? `доход ${money(p.plateau!.income, c, true)}` : `поток ${money(f.cashflow, c, true)}`}</span>
       </div>
       {pop && (
         <span key={pop.seq} class={`pop ${pop.amount > 0 ? 'good' : 'bad'}`}>
@@ -211,39 +261,45 @@ export function Game({ stage, view, ctx }: { stage: Stage; view: Snapshot; ctx: 
   const left = useCountdown(room.timer?.left, view.at);
   const limit = useCountdown(room.limitLeft, view.at);
   const popOf = (p: Player) => [...stage.pops].reverse().find((e) => e.p === p.id) ?? null;
-  const logs = s.log.slice(s.players.length > 5 ? -4 : -9).reverse();
+  const logs = s.log.slice(s.players.length > 6 ? -3 : s.players.length > 4 ? -5 : -8).reverse();
   const full = s.settings.mode === 'full';
-  const covered = !!s.turn.card || s.turn.stage !== 'roll';
-  const dim = !stage.busy && !stage.walk && covered;
+  const quiet = !stage.busy && !stage.walk && !stage.dice && !stage.banner;
+  const card = quiet && (!!s.turn.card || s.turn.stage !== 'roll');
+  // Пока наверху никого нет, карточка может лечь поверх внутреннего круга и быть крупнее.
+  const roomy = !full || !s.players.some((p) => p.track === 'plateau' && !p.left);
+  const wide = !full || (roomy && (card || !!stage.dice || !!stage.banner));
 
   return (
     <div class={`game weather-${s.weather.now}`}>
-      <div class="map">
-        <Board s={s} walk={stage.walk} full={full} />
-        <div class={`shade ${dim || stage.dice ? 'on' : ''}`} />
-        {stage.dice && (
-          <div class="dice" key={stage.dice.key}>
-            <Name p={byId(s, stage.dice.p)} />
-            <div class="dice-row">
-              {stage.dice.dice.map((v, i) => (
-                <Die key={i} value={v} rolling />
-              ))}
+      <Board s={s} walk={stage.walk} full={full}>
+        <div class={`center ${wide ? 'wide' : 'tight'} ${card || stage.dice || stage.banner ? 'busy' : ''}`}>
+          {stage.banner ? (
+            <BannerView b={stage.banner} s={s} />
+          ) : stage.dice ? (
+            <div class="dice" key={stage.dice.key}>
+              <Name p={byId(s, stage.dice.p)} />
+              <div class="dice-row">
+                {stage.dice.dice.map((v, i) => (
+                  <Die key={i} value={v} rolling />
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-        {!stage.banner && <Table stage={stage} s={s} currency={c} />}
-        {stage.banner && <BannerView b={stage.banner} s={s} />}
-      </div>
+          ) : card ? (
+            <Table s={s} />
+          ) : (
+            <Middle>{quiet ? <Call s={s} /> : <div class="call" />}</Middle>
+          )}
+        </div>
+      </Board>
 
       <aside class="side">
         <header class="side-head">
-          <h1>Перевал</h1>
-          <span>
-            {s.lastRound ? 'Последний круг' : `Круг ${s.round}`}
-            {limit !== null && !s.lastRound ? `, осталось ${clock(limit)}` : ''}
-          </span>
+          <h2>
+            Круг {s.round}
+            {s.lastRound ? <small>последний</small> : limit !== null && <small>осталось {clock(limit)}</small>}
+          </h2>
+          <Weather s={s} />
         </header>
-        <Weather s={s} />
         <ul class={`rows rows-${s.players.length > 6 ? 'many' : s.players.length > 4 ? 'some' : 'few'}`}>
           {s.players.map((p) => (
             <Row key={p.id} p={p} s={s} online={room.online.indexOf(p.id) >= 0} pop={popOf(p)} />

@@ -18,11 +18,10 @@
   },
   "devDependencies": {
     "@fontsource/golos-text": "^6.0.2",
+    "@fontsource/jost": "^6.0.2",
     "@fontsource/sofia-sans-extra-condensed": "^6.0.1",
-    "@types/d3-contour": "^3.0.6",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
-    "d3-contour": "^4.0.3",
     "esbuild": "^0.28.2",
     "lucide-preact": "^1.98.0",
     "playwright-core": "^1.66.1",

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Mark } from '../ui/icons.tsx';
 import { vault } from '../ui/socket.ts';
 
 export function Join({ code, error, online, onJoin }: { code: string; error: string; online: boolean; onJoin: (code: string, name: string) => void }) {
@@ -15,7 +16,10 @@ export function Join({ code, error, online, onJoin }: { code: string; error: str
         onJoin(digits, name);
       }}
     >
-      <h1>Перевал</h1>
+      <div class="wordmark">
+        <Mark class="mark" />
+        <h1>Перевал</h1>
+      </div>
       <div class="join-box">
         {!code && (
           <label>

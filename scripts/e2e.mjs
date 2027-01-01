@@ -44,16 +44,26 @@ const overflow = (page) =>
   page.evaluate(() => {
     const bad = [];
     const w = document.documentElement.clientWidth;
-    for (const el of document.querySelectorAll('.phone *, .table *, .side *, .call *, .finish *')) {
+    for (const el of document.querySelectorAll('.phone *, .center *, .side *, .cell *, .finish *, .lobby *')) {
       if (el.closest('svg') || el.closest('.pop') || el.closest('.log')) continue;
       const r = el.getBoundingClientRect();
       if (r.width && (r.right > w + 1 || r.left < -1)) bad.push(`${el.className || el.tagName}: ${el.textContent.slice(0, 40)}`);
       if (el.children.length === 0 && el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflow === 'hidden' && !el.classList.contains('p-name')) bad.push(`обрезано ${el.className}: ${el.textContent.slice(0, 40)}`);
     }
+    // Карточка живёт в середине доски и не должна закрывать клетки по краю.
     const t = document.querySelector('.table');
-    if (t) {
-      const r = t.getBoundingClientRect();
-      if (r.top < 0 || r.bottom > window.innerHeight) bad.push(`карточка выше экрана: ${Math.round(r.height)}`);
+    const c = document.querySelector('.center');
+    if (t && c) {
+      if (t.offsetHeight > c.clientHeight + 2) bad.push(`карточка выше середины доски: ${t.offsetHeight} из ${c.clientHeight}`);
+    }
+    for (const el of document.querySelectorAll('.cell')) {
+      const m = el.getBoundingClientRect();
+      for (const t of el.querySelectorAll('b, span')) {
+        const r = document.createRange();
+        r.selectNodeContents(t);
+        const k = r.getBoundingClientRect();
+        if (k.left < m.left || k.right > m.right || k.top < m.top || k.bottom > m.bottom) bad.push(`надпись шире клетки: ${t.textContent}`);
+      }
     }
     return bad.slice(0, 4);
   });
@@ -102,7 +112,7 @@ let clicks = 0;
 let idle = 0;
 let reloads = 0;
 const started = Date.now();
-const names = { Завершить: 'end', 'Бросить': 'roll', Тропа: 'deck', 'Взять эту': 'pick', Устоять: 'tempt', Заплатить: 'accident', Пропустить: 'school', 'Просто отдохнуть': 'rest', 'Не участвовать': 'bid', 'Больше ничего': 'market', Готово: 'stock', 'На торги': 'asset', Отказаться: 'deal', Вложить: 'project', 'Пройти перевал': 'cross', Покорить: 'peak', Начать: 'rescue' };
+const names = { Завершить: 'end', 'Бросить': 'roll', 'Малая сделка': 'deck', 'Взять эту': 'pick', Устоять: 'tempt', Заплатить: 'accident', Пропустить: 'school', 'Просто отдохнуть': 'rest', 'Не участвовать': 'bid', 'Больше ничего': 'market', Готово: 'stock', 'На торги': 'asset', Отказаться: 'deal', Вложить: 'project', 'Пройти перевал': 'cross', Покорить: 'peak', Начать: 'rescue' };
 
 while (Date.now() - started < 9 * 60_000) {
   if (await tv.$('.finish')) break;

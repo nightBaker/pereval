@@ -2,13 +2,13 @@ import { PEAK_COST, PLAYER_COLORS, peakById, professionById } from '../shared/da
 import { finance } from '../shared/finance.ts';
 import type { CurrencyId, Player } from '../shared/types.ts';
 import { money, percent, shortMoney } from '../ui/format.ts';
-import { Prism } from '../ui/icons.tsx';
+import { Piece } from '../ui/icons.tsx';
 import type { Snapshot } from '../ui/socket.ts';
 import type { TvContext } from './app.tsx';
 
 const W = 880;
 const H = 430;
-const BOX = { l: 112, r: 212, t: 18, b: 48 };
+const BOX = { l: 140, r: 212, t: 18, b: 48 };
 
 function niceStep(max: number): number {
   const raw = max / 4;
@@ -103,19 +103,19 @@ export function Finish({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
   return (
     <div class="finish">
       <header>
-        {winner && <Prism color={PLAYER_COLORS[winner.color].hex} ink={PLAYER_COLORS[winner.color].ink} name={winner.name} />}
+        {winner && <Piece color={winner.color} />}
         <div>
           <h1>{headline}</h1>
           <p>{sub}</p>
         </div>
       </header>
       <section class="finish-list">
-        <h2>Итоговый протокол</h2>
+        <h2>Места</h2>
         <ol>
           {order.map((p, i) => (
             <li key={p.id}>
               <span class="seat-no">{i + 1}</span>
-              <Prism color={PLAYER_COLORS[p.color].hex} ink={PLAYER_COLORS[p.color].ink} name={p.name} />
+              <Piece color={p.color} />
               <span class="seat-name">
                 <b>{p.name}</b>
                 <small>

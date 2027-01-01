@@ -1,7 +1,7 @@
 import { DECKS, cardById } from './cards.ts';
 import {
   CHILD_GIFT, DONATION_TURNS, LOAN_STEP, MAX_CHILDREN, MAX_PLAYERS, MAX_WILL, PEAKS, PEAK_COST, PEAK_SPACES, PLATEAU,
-  PLAYER_COLORS, PROFESSIONS, SKILLS, SKILL_IDS, SPACE_INFO, TICKERS, TICKER_IDS, VALLEY, WEATHER, WEATHER_IDS, WEATHER_ROUNDS,
+  PLAYER_COLORS, PROFESSIONS, SKILLS, SKILL_IDS, SPACE_INFO, streetAt, TICKERS, TICKER_IDS, VALLEY, WEATHER, WEATHER_IDS, WEATHER_ROUNDS,
   peakById, professionById,
 } from './data.ts';
 import {
@@ -378,7 +378,8 @@ function roll(s: GameState, p: Player, count?: number): void {
   }
   emit(s, { k: 'move', p: p.id, track: p.track, path });
   const space = ring[p.pos] as keyof typeof SPACE_INFO;
-  log(s, p, `бросает ${dice.join(' и ')}, КП «${SPACE_INFO[space].title}»`);
+  const street = p.track === 'valley' ? streetAt(p.pos) : null;
+  log(s, p, `бросает ${dice.join(' и ')}: «${SPACE_INFO[space].title}»${street ? `, улица ${street.name}` : ''}`);
 
   const income = path.filter((i) => ring[i] === 'pay' || ring[i] === 'income').length;
   for (let i = 0; i < income; i++) payday(s, p);
@@ -412,7 +413,7 @@ function landValley(s: GameState, p: Player): void {
       if (hasPerk(p, 'shortcut')) {
         const bonus = Math.round(p.salary / 2);
         pay(s, p, bonus);
-        result(s, 'good', `Месяц закрыт. Короткий маршрут приносит ещё ${M(bonus)}.`);
+        result(s, 'good', `Месяц закрыт. Короткий путь приносит ещё ${M(bonus)}.`);
       } else result(s, 'good', `Месяц закрыт, денежный поток ${M(finance(s, p).cashflow)}.`);
       return;
     }

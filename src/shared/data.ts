@@ -4,7 +4,7 @@ import type {
 
 // ─── Поле ────────────────────────────────────────────────────────────────────
 
-/** Нижнее кольцо: «Долина», 28 контрольных пунктов. */
+/** Внешний круг: «Долина», 28 клеток, по углам касса. */
 export const VALLEY: ValleySpace[] = [
   'pay', 'deal', 'want', 'deal', 'market', 'deal', 'school',
   'pay', 'deal', 'want', 'deal', 'family', 'deal', 'market',
@@ -12,7 +12,23 @@ export const VALLEY: ValleySpace[] = [
   'pay', 'deal', 'storm', 'deal', 'school', 'deal', 'want',
 ];
 
-/** Верхнее кольцо: «Плато», 24 контрольных пункта, у каждой вершины свой. */
+/** Кварталы долины: на каждой стороне доски три улицы одного цвета. Имена для красоты, на правила не влияют. */
+export const DISTRICTS = [
+  { title: 'Старый рынок', color: '#9A5B34', streets: ['Булочная', 'Кофейная', 'Базарная'] },
+  { title: 'Набережная', color: '#58B4E8', streets: ['Речная', 'Мостовая', 'Паромная'] },
+  { title: 'Мастерские', color: '#F0A81C', streets: ['Ткацкая', 'Литейная', 'Часовая'] },
+  { title: 'Зелёный холм', color: '#2FA05A', streets: ['Садовая', 'Парковая', 'Сосновая'] },
+] as const;
+
+/** Улица клетки «Сделка»: три сделки на каждой стороне из семи клеток. */
+export function streetAt(pos: number): { name: string; color: string } | null {
+  if (VALLEY[pos] !== 'deal') return null;
+  const side = Math.floor(pos / 7);
+  const nth = VALLEY.slice(side * 7, pos).filter((x) => x === 'deal').length;
+  return { name: DISTRICTS[side].streets[nth], color: DISTRICTS[side].color };
+}
+
+/** Внутренний круг: «Плато», 24 клетки, у каждой вершины своя. */
 export const PLATEAU: PlateauSpace[] = [
   'income', 'project', 'peak', 'event', 'peak', 'project',
   'income', 'peak', 'project', 'slide', 'peak', 'project',
@@ -22,7 +38,7 @@ export const PLATEAU: PlateauSpace[] = [
 
 export const SPACE_INFO: Record<ValleySpace | PlateauSpace, { title: string; text: string }> = {
   pay: { title: 'Касса', text: 'Денежный поток за месяц. Начисляется и когда проходите мимо.' },
-  deal: { title: 'Сделка', text: 'Выберите колоду: недорогая тропа или крупный маршрут.' },
+  deal: { title: 'Сделка', text: 'Выберите колоду: малые сделки или крупные.' },
   want: { title: 'Хотелка', text: 'Соблазны и неприятности. От соблазна спасает воля.' },
   market: { title: 'Рынок', text: 'Новость для всех: покупатели, аренда, ремонт.' },
   school: { title: 'Школа', text: 'Купите навык, он работает до конца партии.' },
@@ -85,10 +101,10 @@ export const DEBT_TITLES: Record<DebtId | 'loan', string> = {
 export const WEATHER: Record<WeatherId, WeatherDef> = {
   clear: { id: 'clear', title: 'Ясно', text: 'Экономика спокойна, ничего не меняется.', rate: 0.1, buyers: 1, down: 1, living: 1 },
   tailwind: { id: 'tailwind', title: 'Попутный ветер', text: 'Покупатели платят на 10% больше.', rate: 0.1, buyers: 1.1, down: 1, living: 1 },
-  fog: { id: 'fog', title: 'Туман', text: 'Покупатели осторожны и платят на 10% меньше.', rate: 0.1, buyers: 0.9, down: 1, living: 1 },
+  fog: { id: 'fog', title: 'Туман', text: 'Покупатели осторожны: платят на 10% меньше.', rate: 0.1, buyers: 0.9, down: 1, living: 1 },
   ice: { id: 'ice', title: 'Гололёд', text: 'Деньги подорожали: ставка банка 13%.', rate: 0.13, buyers: 1, down: 1, living: 1 },
   thaw: { id: 'thaw', title: 'Оттепель', text: 'Деньги подешевели: ставка банка 7%.', rate: 0.07, buyers: 1, down: 1, living: 1 },
-  rain: { id: 'rain', title: 'Ливень', text: 'Продавцы торопятся: первый взнос меньше на 15%.', rate: 0.1, buyers: 1, down: 0.85, living: 1 },
+  rain: { id: 'rain', title: 'Ливень', text: 'Продавцы торопятся: взнос меньше на 15%.', rate: 0.1, buyers: 1, down: 0.85, living: 1 },
   heat: { id: 'heat', title: 'Жара', text: 'Цены растут: расходы на жизнь больше на 10%.', rate: 0.1, buyers: 1, down: 1, living: 1.1 },
 };
 export const WEATHER_IDS = Object.keys(WEATHER) as WeatherId[];
@@ -108,7 +124,7 @@ export const PEAKS: Peak[] = [
   { id: 'pole', name: 'Полюс', dream: 'Экспедиция на край света', text: 'Собаки, сани, северное сияние и чай из термоса.', height: 2850 },
 ];
 
-/** Номер КП на плато, где стоит вершина с данным номером. */
+/** Номер клетки плато, где стоит вершина с данным номером. */
 export const PEAK_SPACES: number[] = PLATEAU.reduce<number[]>((acc, s, i) => (s === 'peak' ? [...acc, i] : acc), []);
 
 // ─── Персонажи ───────────────────────────────────────────────────────────────
@@ -117,7 +133,7 @@ export const PROFESSIONS: Profession[] = [
   {
     id: 'courier', title: 'Курьер', salary: 1900, taxes: 260, living: 640, childCost: 90, savings: 1300,
     debts: { home: { principal: 30000, payment: 300 }, study: { principal: 0, payment: 0 }, car: { principal: 3200, payment: 80 }, card: { principal: 1300, payment: 40 } },
-    perk: 'shortcut', perkTitle: 'Короткий маршрут', perkText: 'Остановка точно на «Кассе» приносит ещё половину зарплаты.',
+    perk: 'shortcut', perkTitle: 'Короткий путь', perkText: 'Остановка точно на «Кассе» приносит ещё половину зарплаты.',
   },
   {
     id: 'medic', title: 'Фельдшер', salary: 2600, taxes: 390, living: 640, childCost: 130, savings: 1200,
@@ -181,15 +197,16 @@ export const peakById = (id: string) => PEAKS.find((p) => p.id === id) ?? PEAKS[
 
 // ─── Цвета игроков ───────────────────────────────────────────────────────────
 
+/** Цвет и фишка неразделимы: игрока узнают и по тому, и по другому. */
 export const PLAYER_COLORS = [
-  { id: 'orange', title: 'Оранжевый', hex: '#F2590D', ink: '#FFFFFF' },
-  { id: 'blue', title: 'Синий', hex: '#1467C8', ink: '#FFFFFF' },
-  { id: 'green', title: 'Зелёный', hex: '#12804A', ink: '#FFFFFF' },
-  { id: 'yellow', title: 'Жёлтый', hex: '#E9AA00', ink: '#1B2430' },
-  { id: 'violet', title: 'Фиолетовый', hex: '#6B3FC4', ink: '#FFFFFF' },
-  { id: 'red', title: 'Красный', hex: '#C8193C', ink: '#FFFFFF' },
-  { id: 'cyan', title: 'Бирюзовый', hex: '#0FA3A8', ink: '#FFFFFF' },
-  { id: 'black', title: 'Чёрный', hex: '#1B2430', ink: '#FFFFFF' },
+  { id: 'orange', title: 'Оранжевая кружка', piece: 'mug', hex: '#E8590C', ink: '#FFFFFF' },
+  { id: 'blue', title: 'Синий парусник', piece: 'boat', hex: '#1467C8', ink: '#FFFFFF' },
+  { id: 'green', title: 'Зелёная ёлка', piece: 'pine', hex: '#12804A', ink: '#FFFFFF' },
+  { id: 'yellow', title: 'Жёлтая лампочка', piece: 'bulb', hex: '#E9AA00', ink: '#1B2430' },
+  { id: 'violet', title: 'Фиолетовый трамвай', piece: 'tram', hex: '#6B3FC4', ink: '#FFFFFF' },
+  { id: 'red', title: 'Красная ракета', piece: 'rocket', hex: '#C8193C', ink: '#FFFFFF' },
+  { id: 'cyan', title: 'Бирюзовый зонт', piece: 'umbrella', hex: '#0FA3A8', ink: '#FFFFFF' },
+  { id: 'black', title: 'Чёрный ключ', piece: 'key', hex: '#1B2430', ink: '#FFFFFF' },
 ] as const;
 
 export const MAX_PLAYERS = 8;

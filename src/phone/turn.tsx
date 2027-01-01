@@ -1,16 +1,16 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { cardById } from '../shared/cards.ts';
-import { ASSET_INFO, LOAN_STEP, MAX_WILL, PEAK_COST, PLAYER_COLORS, SKILLS, SKILL_IDS, TICKERS, TICKER_IDS, peakById } from '../shared/data.ts';
+import { ASSET_INFO, LOAN_STEP, MAX_WILL, PEAK_COST, SKILLS, SKILL_IDS, TICKERS, TICKER_IDS, peakById } from '../shared/data.ts';
 import { canChoose, diceOptions, waitingFor } from '../shared/engine.ts';
 import {
   buyerPrice, creditPayment, donationFor, downFor, dumpPrice, dumpStockPrice, finance, flowFor, maxLoan, plateauIncome, rescueValue, skillPrice, temptCost,
 } from '../shared/finance.ts';
 import type { AssetCard, GambleCard, Player, ProjectCard, StockCard } from '../shared/types.ts';
-import { CardSheet, SpaceSheet, eventValue, optionValue, peakSpaceOf, rateText, spaceAt } from '../ui/card.tsx';
+import { CardSheet, DECK_LOOK, SpaceSheet, eventValue, optionValue, peakSpaceOf, rateText, spaceAt } from '../ui/card.tsx';
 import { Die } from '../ui/dice.tsx';
 import { percent, plural } from '../ui/format.ts';
-import { Prism } from '../ui/icons.tsx';
+import { Piece } from '../ui/icons.tsx';
 import type { DiceShow } from '../ui/playback.ts';
 import type { Ctx } from './context.ts';
 import { Change, Line, Meter, Stepper, WillPips } from './parts.tsx';
@@ -48,7 +48,7 @@ export function TurnScreen({ ctx, dice, walking }: { ctx: Ctx; dice: DiceShow | 
       </Screen>
     );
   }
-  if (walking) return <Screen><Notice title="Смотрите на экран">{t.player === me.id ? 'Ваш флажок идёт по карте.' : 'Флажок идёт по карте.'}</Notice></Screen>;
+  if (walking) return <Screen><Notice title="Смотрите на экран">{t.player === me.id ? 'Ваша фишка идёт по доске.' : 'Фишка идёт по доске.'}</Notice></Screen>;
   if (me.cash < 0) return <Rescue ctx={ctx} />;
 
   const offer = s.offers.find((o) => o.to === me.id);
@@ -122,7 +122,7 @@ function Watch({ ctx }: { ctx: Ctx }) {
   return (
     <Screen>
       <div class="watch-who">
-        <Prism color={PLAYER_COLORS[p.color].hex} ink={PLAYER_COLORS[p.color].ink} name={p.name} />
+        <Piece color={p.color} />
         <div>
           <h2>{p.id === me.id ? 'Ваш ход' : `Ходит ${p.name}`}</h2>
           <p>
@@ -149,7 +149,7 @@ function Progress({ ctx, f }: { ctx: Ctx; f: ReturnType<typeof finance> }) {
         <Meter value={me.cash / PEAK_COST} />
         <Line title="Цена вершины" value={$(PEAK_COST)} />
         <Line title={need ? 'Осталось накопить' : 'Денег хватает'} value={need ? $(need) : 'Идите к вершине'} tone={need ? undefined : 'good'} />
-        <Line title="До вершины пунктов" value={String((peakSpaceOf(me) - me.pos + 24) % 24 || 24)} />
+        <Line title="До вершины клеток" value={String((peakSpaceOf(me) - me.pos + 24) % 24 || 24)} />
       </section>
     );
   }
@@ -261,12 +261,12 @@ function ChooseDeck({ ctx }: { ctx: Ctx }) {
     <Screen
       actions={
         <>
-          <button class="btn choice" onClick={() => act({ t: 'deck', deck: 'small' })}>
-            <b>Тропа</b>
+          <button class="btn choice deck" style={{ '--deck': DECK_LOOK.small.color }} onClick={() => act({ t: 'deck', deck: 'small' })}>
+            <b>Малая сделка</b>
             <span>Акции, студии, малые дела. Взнос до {$(5000)}</span>
           </button>
-          <button class="btn choice" onClick={() => act({ t: 'deck', deck: 'big' })}>
-            <b>Маршрут</b>
+          <button class="btn choice deck" style={{ '--deck': DECK_LOOK.big.color }} onClick={() => act({ t: 'deck', deck: 'big' })}>
+            <b>Крупная сделка</b>
             <span>Дома, магазины, бизнес. Взнос от {$(6000)}</span>
           </button>
         </>
@@ -898,7 +898,7 @@ function Over({ ctx }: { ctx: Ctx }) {
         ) : undefined
       }
     >
-      <Notice title={winner?.id === me.id ? 'Победа!' : `Ваше место: ${place}`}>{winner && winner.id !== me.id ? `Победитель: ${winner.name}. Итоги на большом экране.` : 'Итоги и график на большом экране.'}</Notice>
+      <Notice title={winner?.id === me.id ? 'Победа!' : `Ваше место: ${place}`}>{winner && winner.id !== me.id ? `Победитель ${winner.name}, итоги на большом экране.` : 'Итоги и график на большом экране.'}</Notice>
       <Progress ctx={ctx} f={finance(s, me)} />
       <section class="box">
         <h3>Ваша партия</h3>

@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
-import { PLAYER_COLORS, professionById } from '../shared/data.ts';
+import { professionById } from '../shared/data.ts';
 import { finance } from '../shared/finance.ts';
 import { percent } from '../ui/format.ts';
-import { Prism } from '../ui/icons.tsx';
+import { Piece } from '../ui/icons.tsx';
 import { needsClip, useAwake } from '../ui/wake.ts';
 import type { Ctx } from './context.ts';
 import { Line, Meter } from './parts.tsx';
@@ -17,14 +17,13 @@ export function People({ ctx }: { ctx: Ctx }) {
   return (
     <main class="p-main">
       {s.players.map((p) => {
-        const c = PLAYER_COLORS[p.color];
         const f = finance(s, p);
         const shown = open === p.id;
         const online = p.bot || snap.room.online.includes(p.id);
         return (
           <section key={p.id} class={`box player ${p.left ? 'gone' : ''}`}>
             <button class="player-head" aria-expanded={shown} onClick={() => setOpen(shown ? null : p.id)}>
-              <Prism color={c.hex} ink={c.ink} name={p.name} />
+              <Piece color={p.color} />
               <span>
                 <b>{p.name}</b>
                 <small>

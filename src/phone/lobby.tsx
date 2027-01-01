@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { MAX_PLAYERS, PEAKS, PLAYER_COLORS, PROFESSIONS, professionById } from '../shared/data.ts';
 import { finance } from '../shared/finance.ts';
-import { Bot, PROFESSION_ICONS, Prism, X } from '../ui/icons.tsx';
+import { Bot, PROFESSION_ICONS, Piece, X } from '../ui/icons.tsx';
 import type { Ctx } from './context.ts';
 import { Rules } from './rules.tsx';
 import { SettingsBox } from './settings.tsx';
@@ -18,7 +18,7 @@ export function PhoneLobby({ ctx }: { ctx: Ctx }) {
   return (
     <>
       <header class="p-head" style={{ '--pc': color.hex }}>
-        <Prism color={color.hex} ink={color.ink} name={me.name} />
+        <Piece color={me.color} />
         <div class="p-head-main">
           <span class="p-name">{me.name}</span>
           <span class="p-free">Партия {s.code}</span>
@@ -26,7 +26,7 @@ export function PhoneLobby({ ctx }: { ctx: Ctx }) {
       </header>
       <main class="p-main">
         <section class="box">
-          <h3>Имя и цвет флажка</h3>
+          <h3>Имя и фишка</h3>
           <form
             class="inline"
             onSubmit={(e) => {
@@ -39,7 +39,9 @@ export function PhoneLobby({ ctx }: { ctx: Ctx }) {
           </form>
           <div class="colors">
             {PLAYER_COLORS.map((c, i) => (
-              <button key={c.id} aria-label={c.title} aria-pressed={i === me.color} class={i === me.color ? 'on' : ''} disabled={!!taken((p) => p.color, i)} style={{ background: c.hex, color: c.ink }} onClick={() => send({ m: 'profile', patch: { color: i } })} />
+              <button key={c.id} aria-label={c.title} aria-pressed={i === me.color} class={i === me.color ? 'on' : ''} disabled={!!taken((p) => p.color, i)} onClick={() => send({ m: 'profile', patch: { color: i } })}>
+                <Piece color={i} />
+              </button>
             ))}
           </div>
         </section>
@@ -50,7 +52,7 @@ export function PhoneLobby({ ctx }: { ctx: Ctx }) {
           </h3>
           {s.players.map((p) => (
             <div key={p.id} class="person">
-              <Prism color={PLAYER_COLORS[p.color].hex} ink={PLAYER_COLORS[p.color].ink} name={p.name} />
+              <Piece color={p.color} />
               <span>
                 {p.name}
                 <small>{[p.bot ? 'бот' : '', p.id === s.hostId ? 'ведущий' : '', professionById(p.professionId)?.title.toLowerCase() ?? ''].filter(Boolean).join(', ')}</small>
