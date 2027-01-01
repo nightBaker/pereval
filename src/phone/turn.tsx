@@ -713,17 +713,23 @@ function Market({ ctx }: { ctx: Ctx }) {
     const price = buyerPrice(s, me, h, card.effect);
     return price === null ? [] : [{ h, price, net: price - h.debt }];
   });
+  // Один общий объект: голос и есть всё решение, поэтому кнопки стоят внизу, под рукой.
+  const only = list.length === 1 && list[0].h.deal ? list[0].h : null;
   return (
     <Screen
       actions={
-        <button class="btn second" onClick={() => act({ t: 'done' })}>
-          Больше ничего не продаю
-        </button>
+        only ? (
+          <VoteButtons ctx={ctx} h={only} effect={card.effect} />
+        ) : (
+          <button class="btn second" onClick={() => act({ t: 'done' })}>
+            Больше ничего не продаю
+          </button>
+        )
       }
     >
       <CardSheet id={card.id} deck={s.turn.card!.deck} s={s} p={me} />
       {list.map(({ h, price, net }) => {
-        if (h.deal) return <VoteBox key={h.id} ctx={ctx} h={h} price={price} effect={card.effect} />;
+        if (h.deal) return <VoteBox key={h.id} ctx={ctx} h={h} price={price} effect={only ? null : card.effect} />;
         const profit = net - h.down;
         return (
           <section key={h.id} class="box">
@@ -743,36 +749,45 @@ function Market({ ctx }: { ctx: Ctx }) {
   );
 }
 
-/** Общее имущество: продать его можно, только если согласны владельцы больше чем половины долей. */
-function VoteBox({ ctx, h, price, effect }: { ctx: Ctx; h: Holding; price: number; effect: MarketEffect }) {
-  const { s, me, act, $ } = ctx;
+/** Голос о продаже общего имущества. Нужны владельцы больше чем половины долей. */
+function VoteButtons({ ctx, h, effect }: { ctx: Ctx; h: Holding; effect: MarketEffect }) {
+  const { s, me, act } = ctx;
   const deal = h.deal!;
-  const net = price - h.debt;
-  const profit = net - h.down;
   const mine = s.turn.votes?.[deal]?.[me.id];
   const v = tally(s, deal);
   const decides = (v.yes + (mine === true ? 0 : shareOf(h))) * 2 > v.total;
   // Продажа не должна загонять в минус никого из партнёров.
-  const short = ownersOf(s, deal).find(({ p, h: part }) => p.cash + (buyerPrice(s, p, part, effect) ?? 0) - part.debt < 0)?.p;
+  const short = decides ? ownersOf(s, deal).find(({ p, h: part }) => p.cash + (buyerPrice(s, p, part, effect) ?? 0) - part.debt < 0)?.p : undefined;
   return (
-    <section class="box">
-      <h3>{h.title}</h3>
-      <SharesBar list={ownerSlices(s, deal)} rest="У банка" />
-      <p class="box-note shares-note">{voteText(s, deal)}</p>
-      <Line title={`Цена за вашу долю ${shareOf(h)}%`} value={$(price)} />
-      {h.debt > 0 && <Line title="Закрыть вашу часть долга" value={$(-h.debt)} />}
-      <Line title="Получите" value={$(net)} strong />
-      <Line title={profit >= 0 ? 'Прибыль к взносу' : 'Убыток к взносу'} value={$(profit, true)} tone={profit >= 0 ? 'good' : 'bad'} />
-      {h.flow !== 0 && <Line title={h.flow > 0 ? 'Потеряете поток' : 'Уйдёт расход'} value={`${$(-h.flow, true)} в месяц`} tone={h.flow > 0 ? 'bad' : 'good'} />}
-      {short && decides && <p class="box-note">{short.id === me.id ? 'Цена не покроет вашу часть долга.' : `Цена не покроет долг игрока ${short.name}, продать нельзя.`}</p>}
+    <>
+      {short && <p class="box-note">{short.id === me.id ? 'Цена не покроет вашу часть долга.' : `Цена не покроет долг игрока ${short.name}, продать нельзя.`}</p>}
       <div class="btn-row vote">
-        <button class={`btn ${mine === true ? 'second' : ''}`} disabled={mine === true || (!!short && decides)} onClick={() => act({ t: 'vote', deal, yes: true })}>
+        <button class={`btn ${mine === true ? 'second' : ''}`} disabled={mine === true || !!short} onClick={() => act({ t: 'vote', deal, yes: true })}>
           {mine === true ? 'Вы за' : decides ? 'Продать' : 'За продажу'}
         </button>
         <button class="btn second" disabled={mine === false} onClick={() => act({ t: 'vote', deal, yes: false })}>
           {mine === false ? 'Вы против' : 'Против'}
         </button>
       </div>
+    </>
+  );
+}
+
+function VoteBox({ ctx, h, price, effect }: { ctx: Ctx; h: Holding; price: number; effect: MarketEffect | null }) {
+  const { s, $ } = ctx;
+  const net = price - h.debt;
+  const profit = net - h.down;
+  return (
+    <section class="box">
+      <h3>{h.title}</h3>
+      <SharesBar list={ownerSlices(s, h.deal!)} rest="У банка" />
+      <p class="box-note shares-note">{voteText(s, h.deal!)}</p>
+      <Line title={`Цена за вашу долю ${shareOf(h)}%`} value={$(price)} />
+      {h.debt > 0 && <Line title="Закрыть вашу часть долга" value={$(-h.debt)} />}
+      <Line title="Получите" value={$(net)} strong />
+      <Line title={profit >= 0 ? 'Прибыль к взносу' : 'Убыток к взносу'} value={$(profit, true)} tone={profit >= 0 ? 'good' : 'bad'} />
+      {h.flow !== 0 && <Line title={h.flow > 0 ? 'Потеряете поток' : 'Уйдёт расход'} value={`${$(-h.flow, true)} в месяц`} tone={h.flow > 0 ? 'bad' : 'good'} />}
+      {effect && <VoteButtons ctx={ctx} h={h} effect={effect} />}
     </section>
   );
 }

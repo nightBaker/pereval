@@ -130,7 +130,7 @@ await tv.waitForSelector('.game');
 const STAGE = () => {
   const s = document.querySelector('.p-main');
   if (!s) return '';
-  if (s.querySelector('.vote')) return 'голосование';
+  if (document.querySelector('.vote')) return 'голосование';
   if (/Партнёры собрались/.test(s.textContent)) return 'Партнёры собрались';
   const a = document.querySelector('.p-actions');
   return `${s.querySelector('.sheet-head')?.textContent ?? ''}|${s.querySelector('h2')?.textContent ?? ''}|${a?.textContent ?? ''}`;
@@ -146,7 +146,7 @@ while (Date.now() - started < 9 * 60_000) {
   if (await tv.$('.finish')) break;
   let did = false;
   for (const p of phones) {
-    const buttons = await p.page.$$eval('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .vote .btn:not([disabled]), .cards .btn:not([disabled])', (list) => list.map((b) => b.textContent.trim()));
+    const buttons = await p.page.$$eval('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .box .vote .btn:not([disabled]), .cards .btn:not([disabled])', (list) => list.map((b) => b.textContent.trim()));
     if (!buttons.length) continue;
     const state = await p.page.evaluate(STAGE);
     const kind = Object.entries(names).find(([k]) => state.includes(k))?.[1] ?? 'other';
@@ -168,7 +168,7 @@ while (Date.now() - started < 9 * 60_000) {
     if (want('Позвать') >= 0) i = want('Позвать');
     if (want('За продажу') >= 0 && rnd() < 0.7) i = want('За продажу');
     if (buttons[i].startsWith('Купить') && buttons.includes('Готово') && rnd() < 0.5) i = buttons.indexOf('Готово');
-    const all = await p.page.$$('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .vote .btn:not([disabled]), .cards .btn:not([disabled])');
+    const all = await p.page.$$('.p-actions button:not([disabled]), .pick .btn, .p-main > .box > .btn:not(.small), .box .vote .btn:not([disabled]), .cards .btn:not([disabled])');
     try {
       await all[i]?.click({ timeout: 800 });
       clicks++;
