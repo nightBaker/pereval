@@ -1,6 +1,6 @@
 /**
- * Собирает сайт в папку site: демо против ботов в корне, игра без сервера в play/, проверка связи в tv/.
- * play/ открывают на телевизоре, play/p/ на телефоне. Подходит для любого хостинга обычных файлов с https.
+ * Собирает сайт в папку site: игра без сервера в корне, демо против ботов в demo/, проверка связи в tv/.
+ * Корень открывают на телевизоре, p/ на телефоне. Подходит для любого хостинга обычных файлов с https.
  */
 import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -8,9 +8,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 
 const site = 'site';
-const out = `${site}/play`;
+const out = site;
 fs.rmSync(site, { recursive: true, force: true });
-for (const d of [`${out}/fonts`, `${out}/p`, `${site}/tv`]) fs.mkdirSync(d, { recursive: true });
+for (const d of [`${out}/fonts`, `${out}/p`, `${site}/demo`, `${site}/tv`, `${site}/play/p`]) fs.mkdirSync(d, { recursive: true });
 
 for (const [pkg, short, weights] of [['jost', 'jost', [600, 800]], ['golos-text', 'golos', [400, 600]]]) {
   for (const w of weights) {
@@ -54,7 +54,21 @@ fs.writeFileSync(`${out}/index.html`, page({ name: 'tv', viewport: 'width=device
 fs.writeFileSync(`${out}/p/index.html`, page({ name: 'phone', up: '../', viewport: 'width=device-width, initial-scale=1, viewport-fit=cover' }));
 
 for (const script of ['scripts/demo.mjs', 'linktest/build.mjs']) execFileSync(process.execPath, [script], { stdio: 'inherit' });
-fs.copyFileSync('dist/demo.html', `${site}/index.html`);
+fs.copyFileSync('dist/demo.html', `${site}/demo/index.html`);
 fs.copyFileSync('linktest/dist/index.html', `${site}/tv/index.html`);
+// Раньше игра жила в play/. Начатые партии и старые QR-коды ведут туда, где она теперь.
+const moved = (to) => `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Перевал</title>
+<meta name="robots" content="noindex">
+<script>location.replace('${to}' + location.search + location.hash);</script>
+</head>
+<body><a href="${to}">Игра переехала, открыть</a></body>
+</html>
+`;
+fs.writeFileSync(`${site}/play/index.html`, moved('../'));
+fs.writeFileSync(`${site}/play/p/index.html`, moved('../../p/'));
 fs.writeFileSync(`${site}/.nojekyll`, '');
-for (const f of ['index.html', 'tv/index.html', 'play/index.html', 'play/tv.js', 'play/tv.css', 'play/p/index.html', 'play/phone.js', 'play/phone.css']) console.log(`site/${f}: ${Math.ceil(fs.statSync(`${site}/${f}`).size / 1024)} КБ`);
+for (const f of ['index.html', 'tv.js', 'tv.css', 'p/index.html', 'phone.js', 'phone.css', 'demo/index.html', 'tv/index.html', 'play/index.html', 'play/p/index.html']) console.log(`site/${f}: ${Math.ceil(fs.statSync(`${site}/${f}`).size / 1024)} КБ`);

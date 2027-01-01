@@ -37,7 +37,7 @@ if (web) {
   });
   await new Promise((ok) => server.listen(port, ok));
   // Шифрование в браузере работает только по https и на localhost.
-  base = `http://localhost:${port}/pereval/play`;
+  base = `http://localhost:${port}/pereval`;
   query += `&pace=0.05&brokers=${brokers.map((b) => b.port)}`;
 } else {
   server = spawn('node', ['dist/server.cjs'], { env: { ...process.env, PORT: String(port), DATA_DIR: 'off', BOT_PACE: '0.05' }, stdio: ['ignore', 'ignore', 'inherit'] });
