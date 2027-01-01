@@ -121,7 +121,7 @@ const cliffs: string[] = [];
 for (let i = 0; i < 520; i++) {
   const x = hash(i, 1, 601) * MAP_W;
   const y = hash(i, 2, 602) * MAP_H;
-  if (near(x, y, VALLEY_POINTS, 46) || near(x, y, PLATEAU_POINTS, 46)) continue;
+  if (near(x, y, VALLEY_POINTS, 46) || near(x, y, PLATEAU_POINTS, 46) || Math.hypot((x - 1010) / 80, (y - 236) / 42) < 1) continue;
   const gx = height(x + 4, y) - height(x - 4, y);
   const gy = height(x, y + 4) - height(x, y - 4);
   const slope = Math.hypot(gx, gy);
@@ -150,7 +150,7 @@ for (let i = 0; i < 11; i++) {
 const road = poly([[-20, 880], [120, 866], [300, 846], [470, 850], [640, 842], [820, 868], [980, 880], [1130, 940], [1260, 820], [1420, 800]]);
 const track = poly([[640, 842], [610, 740], [640, 650], [690, 540], [668, 500], [700, 468], [684, 430], [720, 340], [680, 250], [760, 190]]);
 const path2 = poly([[684, 430], [560, 300], [420, 230], [300, 250]]);
-const path3 = poly([[680, 250], [900, 210], [1090, 270], [1180, 240]]);
+const path3 = poly([[700, 300], [860, 290], [1000, 306], [1100, 280], [1180, 230]]);
 
 const contour = (i: number) => area(H, levels[i]);
 const thin = levels.map((_, i) => (i % 5 === 2 ? '' : contour(i))).join('');

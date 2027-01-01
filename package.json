@@ -17,7 +17,6 @@
     "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
-    "@fontsource-variable/golos-text": "^6.0.2",
     "@fontsource/golos-text": "^6.0.2",
     "@fontsource/sofia-sans-extra-condensed": "^6.0.1",
     "@types/d3-contour": "^3.0.6",

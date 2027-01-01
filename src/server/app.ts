@@ -16,6 +16,7 @@ export interface AppOptions {
   dataDir: string | null;
   publicUrl?: string;
   pace?: number;
+  grace?: number;
   maxRooms?: number;
 }
 
@@ -33,6 +34,7 @@ export async function startApp(opts: AppOptions) {
     seed: () => randomInt(2 ** 31),
     onChange: (room: Room) => store.later(room.code, () => room.save()),
     pace: opts.pace,
+    grace: opts.grace,
   };
 
   for (const save of store.load()) {

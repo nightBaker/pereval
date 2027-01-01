@@ -1,6 +1,6 @@
 import { botAction } from './bot.ts';
 import {
-  GameError, addPlayer, apply, createGame, player, publicView, rematch, removePlayer, startGame, timeUp, updateProfile, updateSettings, waitingFor,
+  GameError, addPlayer, apply, cleanName, createGame, player, publicView, rematch, removePlayer, startGame, timeUp, updateProfile, updateSettings, waitingFor,
 } from './engine.ts';
 import type { ClientMessage, RoomInfo, ServerMessage } from './protocol.ts';
 import type { GameEvent, GameState, PlayerId } from './types.ts';
@@ -31,6 +31,8 @@ export interface RoomOptions {
   onChange?(room: Room): void;
   /** Множитель пауз: 0 в тестах, чтобы боты не раздумывали. */
   pace?: number;
+  /** Сколько миллисекунд партия ждёт пропавшего игрока, прежде чем включить автопилот. */
+  grace?: number;
 }
 
 /** Сколько телевизор показывает события. Пока показывает, боты ждут. */
@@ -91,11 +93,25 @@ export class Room {
     const control = key === this.key;
     this.seats.add({ client, role: 'tv', id: null, control });
     client.send({ m: 'hello', role: 'tv', code: this.code, key: control ? this.key : '', urls });
+    this.watch();
+    this.armClock();
+    this.armBots();
     this.broadcast();
   }
 
-  /** Новый игрок. Ошибку с понятным текстом бросает движок. */
+  /**
+   * Новый игрок. Если игрок с таким именем есть, но не на связи, это он и вернулся:
+   * телефон мог забыть пропуск, например в приватной вкладке.
+   */
   join(client: Client, name: string): void {
+    const wanted = cleanName(name).toLowerCase();
+    const old = this.state.players.find((p) => !p.bot && !p.left && p.name.toLowerCase() === wanted);
+    if (old && !this.online(old.id)) {
+      const token = this.opts.secret();
+      this.tokens.set(old.id, token);
+      return this.seat(client, old.id, token);
+    }
+    if (this.state.phase !== 'lobby') throw new GameError('Партия уже идёт. Чтобы вернуться на своё место, введите то же имя, что и раньше.');
     const p = addPlayer(this.state, { name });
     const token = this.opts.secret();
     this.tokens.set(p.id, token);
@@ -111,9 +127,8 @@ export class Room {
       for (const s of this.seats) {
         if (s.id !== id) continue;
         this.seats.delete(s);
-        s.client.send({ m: 'error', text: 'Вы вошли с другого устройства или вкладки.', fatal: true });
+        s.client.send({ m: 'error', text: 'Игра открыта в другой вкладке или на другом телефоне.', fatal: true, replaced: true });
       }
-      if (!p.bot) p.auto = false;
       this.seat(client, id, token);
       return true;
     }
@@ -122,18 +137,80 @@ export class Room {
 
   private seat(client: Client, id: PlayerId, token: string): void {
     this.seats.add({ client, role: 'player', id, control: false });
+    this.lostAt.delete(id);
+    // Автопилот включился сам, пока не было связи: сам и выключается.
+    if (this.away.delete(id)) player(this.state, id).auto = false;
+    this.watch();
     client.send({ m: 'hello', role: 'player', code: this.code, token, id });
     this.changed();
   }
 
   detach(client: Client): void {
-    for (const s of this.seats) if (s.client === client) this.seats.delete(s);
-    this.broadcast();
+    for (const s of this.seats) {
+      if (s.client !== client) continue;
+      this.seats.delete(s);
+      if (s.id) this.lostAt.set(s.id, Date.now());
+    }
+    if (this.empty) this.pause();
+    else this.broadcast();
+  }
+
+  private online(id: PlayerId): boolean {
+    return [...this.seats].some((s) => s.id === id);
+  }
+
+  /** Никого нет: боты и таймеры ждут, пока кто-нибудь вернётся. */
+  private pause(): void {
+    for (const t of [this.botTimer, this.clock?.handle]) if (t) clearTimeout(t);
+    if (this.patrol) clearInterval(this.patrol);
+    this.botTimer = this.clock = this.patrol = null;
   }
 
   close(): void {
-    for (const t of [this.botTimer, this.limitTimer, this.clock?.handle]) if (t) clearTimeout(t);
-    this.botTimer = this.limitTimer = this.clock = null;
+    this.pause();
+    if (this.limitTimer) clearTimeout(this.limitTimer);
+    this.limitTimer = null;
+  }
+
+  // ─── Потеря связи ──────────────────────────────────────────────────────────
+
+  private lostAt = new Map<PlayerId, number>();
+  /** За кого автопилот ходит только из-за пропавшей связи. */
+  private away = new Set<PlayerId>();
+  /** С какого момента партия ждёт того, кто не на связи. Телефон мог просто заснуть, пока ходили другие. */
+  private missed = new Map<PlayerId, number>();
+  private patrol: ReturnType<typeof setInterval> | null = null;
+
+  private watch(): void {
+    if (this.patrol) return;
+    const grace = this.opts.grace ?? 90_000;
+    this.patrol = setInterval(() => this.checkLost(grace), Math.min(5000, grace));
+  }
+
+  /** Долго нет связи: ведущим становится другой, а за пропавшего ходит автопилот. */
+  private checkLost(grace: number): void {
+    const s = this.state;
+    const now = Date.now();
+    const lost = (id: PlayerId) => !this.online(id) && now - (this.lostAt.get(id) ?? now) >= grace;
+    let touched = false;
+    for (const p of s.players) if (!p.bot && !this.online(p.id) && !this.lostAt.has(p.id)) this.lostAt.set(p.id, now);
+    if (s.hostId && lost(s.hostId)) {
+      const heir = s.players.find((p) => !p.bot && !p.left && this.online(p.id));
+      if (heir) {
+        s.hostId = heir.id;
+        touched = true;
+      }
+    }
+    const waiting = waitingFor(s).filter((id) => !this.online(id) && !player(s, id).auto);
+    for (const id of this.missed.keys()) if (!waiting.includes(id)) this.missed.delete(id);
+    for (const id of waiting) {
+      if (!this.missed.has(id)) this.missed.set(id, now);
+      if (now - this.missed.get(id)! < grace) continue;
+      player(s, id).auto = true;
+      this.away.add(id);
+      touched = true;
+    }
+    if (touched) this.changed();
   }
 
   // ─── Сообщения ─────────────────────────────────────────────────────────────
@@ -183,6 +260,7 @@ export class Room {
         if (seat.id !== p.id) needHost();
         if (p.bot || p.left) return;
         p.auto = !!msg.on;
+        this.away.delete(p.id);
         return this.changed();
       }
       case 'start':
@@ -199,11 +277,12 @@ export class Room {
         this.armLimit();
         return this.changed();
       case 'act': {
-        if (!seat.id) return;
+        if (!seat.id || !msg.a || typeof msg.a !== 'object') return;
         // Кнопка нажата на устаревшем экране: молча присылаем свежее состояние.
-        if (typeof msg.v === 'number' && msg.v < this.turnVersion && !ANYTIME.has(msg.a?.t)) return this.sendTo(seat);
+        if (typeof msg.v === 'number' && msg.v < this.turnVersion && !ANYTIME.has(msg.a.t)) return this.sendTo(seat);
         const p = player(this.state, seat.id);
         if (!p.bot) p.auto = false;
+        this.away.delete(p.id);
         this.perform(seat.id, msg.a);
         return;
       }
@@ -296,7 +375,7 @@ export class Room {
   private armClock(): void {
     const seconds = this.state.settings.timer;
     const waiting = waitingFor(this.state).filter((id) => !player(this.state, id).auto);
-    if (!seconds || waiting.length === 0) {
+    if (!seconds || waiting.length === 0 || this.empty) {
       if (this.clock) clearTimeout(this.clock.handle);
       this.clock = null;
       return;
@@ -328,7 +407,7 @@ export class Room {
   private armBots(): void {
     if (this.botTimer) clearTimeout(this.botTimer);
     this.botTimer = null;
-    if (this.state.phase !== 'play') return;
+    if (this.state.phase !== 'play' || this.empty) return;
     const next = this.botMove();
     if (!next) return;
     const pace = this.opts.pace ?? 1;

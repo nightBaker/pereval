@@ -31,5 +31,6 @@ export type ServerMessage =
   | { m: 'hello'; role: 'tv'; code: string; key: string; urls: string[] }
   | { m: 'hello'; role: 'player'; code: string; token: string; id: PlayerId }
   | { m: 'state'; s: PublicState; room: RoomInfo }
-  | { m: 'error'; text: string; fatal?: boolean }
+  /** fatal: место потеряно. replaced: оно открыто в другой вкладке, пропуск ещё действует. */
+  | { m: 'error'; text: string; fatal?: boolean; replaced?: boolean }
   | { m: 'pong' };

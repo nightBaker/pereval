@@ -65,11 +65,12 @@ export function createGame(code: string, seed: number): GameState {
 const BOT_NAMES = ['Барсук', 'Сова', 'Лось', 'Выдра', 'Ёж', 'Рысь', 'Бобр', 'Филин'];
 
 export function cleanName(raw: string): string {
+  if (typeof raw !== 'string') return '';
   const printable = Array.from(String(raw)).filter((ch) => {
     const code = ch.codePointAt(0) ?? 0;
     return code >= 32 && code !== 127 && ch !== '⟦' && ch !== '⟧';
   });
-  return printable.join('').replace(/\s+/g, ' ').trim().split('').slice(0, 14).join('');
+  return Array.from(printable.join('').replace(/\s+/g, ' ').trim()).slice(0, 14).join('').trim();
 }
 
 export function addPlayer(s: GameState, opts: { name?: string; bot?: boolean }): Player {
@@ -106,7 +107,7 @@ export function updateProfile(s: GameState, id: PlayerId, patch: { name?: string
     p.name = name;
   }
   if (patch.color !== undefined) {
-    if (!PLAYER_COLORS[patch.color]) fail('Нет такого цвета.');
+    int(patch.color, 0, PLAYER_COLORS.length - 1);
     if (s.players.some((o) => o.id !== id && o.color === patch.color)) fail('Этот цвет уже занят.');
     p.color = patch.color;
   }
@@ -131,7 +132,7 @@ export function updateSettings(s: GameState, patch: Partial<Settings>): void {
     mode: ['short', 'full'], currency: ['usd', 'eur', 'rub', 'kzt'], timer: [0, 45, 90, 150], professions: ['random', 'choice'], limit: [0, 45, 60, 90, 120],
   };
   for (const key of Object.keys(patch) as (keyof Settings)[]) {
-    if (!(key in allowed) || !(allowed[key] as readonly unknown[]).includes(patch[key])) fail('Нет такой настройки.');
+    if (!Object.keys(allowed).includes(key) || !(allowed[key] as readonly unknown[]).includes(patch[key])) fail('Нет такой настройки.');
     if (s.phase !== 'lobby' && key !== 'currency' && key !== 'timer') fail('Это можно менять только до начала партии.');
   }
   Object.assign(s.settings, patch);
@@ -303,6 +304,8 @@ function newRound(s: GameState): boolean {
 
 function nextTurn(s: GameState): void {
   const i = s.players.findIndex((p) => p.id === s.turn.player);
+  // Игрок ушёл, не выбрав карточку: обе возвращаются в игру.
+  if (s.turn.choices.length) s.discards[s.turn.card!.deck].push(...s.turn.choices);
   s.offers = s.offers.filter((o) => o.from !== s.turn.player);
   beginTurn(s, i + 1);
 }
@@ -912,7 +915,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       if (a.skill === null) {
         result(s, 'plain', 'Учёба подождёт.');
       } else {
-        if (!SKILLS[a.skill]) fail('Нет такого навыка.');
+        if (!SKILL_IDS.includes(a.skill)) fail('Нет такого навыка.');
         if (hasSkill(p, a.skill)) fail('Этот навык уже есть.');
         const price = skillPrice(p);
         if (price > p.cash) fail('Не хватает денег на обучение.');
@@ -960,7 +963,8 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
         log(s, p, p.loan ? `гасит часть кредита: ${M(amount)}` : 'полностью гасит кредит банка', 'good');
         return;
       }
-      const d = p.debts[a.debt] ?? fail('Нет такого долга.');
+      if (!['home', 'study', 'car', 'card'].includes(a.debt)) fail('Нет такого долга.');
+      const d = p.debts[a.debt];
       if (!d.principal) fail('Этот долг уже закрыт.');
       if (d.principal > p.cash) fail('Такой долг закрывают целиком, а денег не хватает.');
       const sum = d.principal;
@@ -1000,6 +1004,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
 
     case 'dumpStock': {
       if (p.cash >= 0) fail('Срочный выкуп доступен, только если вы в минусе.');
+      if (!TICKER_IDS.includes(a.ticker)) fail('Нет таких акций.');
       const lot = p.stocks[a.ticker] ?? fail('У вас нет этих акций.');
       const qty = int(a.qty, 1, lot.qty);
       const basis = Math.round((lot.cost * qty) / lot.qty);
