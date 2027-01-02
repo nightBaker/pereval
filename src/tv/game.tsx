@@ -15,7 +15,7 @@ import { Qr } from '../ui/qr.tsx';
 import { SharesBar, ownerSlices, poolSlices, voteText } from '../ui/shares.tsx';
 import type { Snapshot } from '../ui/socket.ts';
 import type { TvContext } from './app.tsx';
-import { Board, DECKS, Middle } from './board.tsx';
+import { Board, DECKS, Middle, Sky } from './board.tsx';
 
 const byId = (s: PublicState, id: string) => s.players.find((p) => p.id === id)!;
 
@@ -35,7 +35,7 @@ function prompt(s: PublicState): string {
   const p = byId(s, t.player);
   switch (t.stage) {
     case 'roll':
-      if (p.track === 'valley' && finance(s, p).free) return 'Перевал открыт! Переходить или бросать?';
+      if (p.track === 'valley' && finance(s, p).free) return 'Лифт в Сити открыт! Подниматься или бросать?';
       return p.freeDice > 0 ? 'Выбирает, сколько кубиков бросить' : 'Бросает кубик на телефоне';
     case 'chooseDeck':
       return 'Выбирает, какую сделку искать';
@@ -55,17 +55,17 @@ function prompt(s: PublicState): string {
     case 'school':
       return 'Выбирает навык в школе';
     case 'rest':
-      return 'Отдыхает и думает, помочь ли другим';
+      return 'Отдыхает в парке и думает, помочь ли другим';
     case 'fund':
       return 'Решает, поддержать ли чужую мечту';
     case 'project':
       return 'Решает, вкладываться ли в проект';
     case 'peak':
-      return 'Стоит у своей вершины!';
+      return 'Стоит у своей башни!';
     case 'event':
       return 'Выбирает, как поступить';
     case 'slide':
-      return 'Лавина: платить спасателям или потерять проект';
+      return 'Блэкаут: платить бригаде или потерять проект';
     case 'end':
       return 'Завершает ход';
   }
@@ -125,7 +125,7 @@ function useFit(key: string) {
     if (!el || !room) return;
     for (let k = 100; k >= 55; k -= 5) {
       el.style.fontSize = `${k}%`;
-      if (el.offsetHeight <= room.clientHeight) break;
+      if (el.offsetHeight <= room.clientHeight * 0.94) break;
     }
   }, [key]);
   return ref;
@@ -161,7 +161,7 @@ function Table({ s }: { s: PublicState }) {
       </div>
       {t.stage === 'chooseDeck' ? (
         <div class="decks choose">
-          {DECKS.slice(0, 2).map((d) => (
+          {DECKS.map((d) => (
             <div key={d.title} class="deck" style={{ '--deck': d.color }}>
               <span>{d.title}</span>
             </div>
@@ -211,8 +211,8 @@ function BannerView({ b, s }: { b: Banner; s: PublicState }) {
   return (
     <div class={`banner big ${b.k}`}>
       <Name p={p} />
-      <h2>{b.k === 'cross' ? 'Проходит перевал!' : 'Начинает заново'}</h2>
-      <p>{b.k === 'cross' ? (p.plateau ? `Доход плато ${money(p.plateau.income, s.settings.currency)} в месяц. Курс на вершину «${peakById(p.peakId).name}».` : 'Пассивный доход покрыл все расходы.') : 'Имущество ушло банку, мелкие долги списаны. Игра продолжается.'}</p>
+      <h2>{b.k === 'cross' ? 'Поднимается в Сити!' : 'Начинает заново'}</h2>
+      <p>{b.k === 'cross' ? (p.plateau ? `Доход ${money(p.plateau.income, s.settings.currency)} в месяц. Теперь к башне «${peakById(p.peakId).name}».` : 'Пассивный доход покрыл все расходы.') : 'Имущество ушло банку, мелкие долги списаны. Игра продолжается.'}</p>
     </div>
   );
 }
@@ -276,7 +276,7 @@ function Row({ p, s, online, pop }: { p: Player; s: PublicState; online: boolean
         </span>
       </div>
       <div class="row-goal">
-        <div class="row-sub">{up ? `До вершины ${percent(ratio)}` : open ? 'Перевал открыт' : `Свобода ${percent(f.freedom)}`}</div>
+        <div class="row-sub">{up ? `До вершины ${percent(ratio)}` : open ? 'Лифт в Сити открыт' : `Свобода ${percent(f.freedom)}`}</div>
         <div class={`meter ${open ? 'open' : ''}`}>
           <i style={{ width: `${ratio * 100}%` }} />
         </div>
@@ -311,8 +311,9 @@ export function Game({ stage, view, ctx }: { stage: Stage; view: Snapshot; ctx: 
 
   return (
     <div class={`game weather-${s.weather.now}`}>
-      <Board s={s} walk={stage.walk} full={full}>
+      <Board s={s} walk={stage.walk} full={!wide}>
         <div class={`center ${wide ? 'wide' : 'tight'} ${card || stage.dice || stage.banner ? 'busy' : ''}`}>
+          <Sky weather={s.weather.now} />
           {stage.banner ? (
             <BannerView b={stage.banner} s={s} />
           ) : stage.dice ? (
@@ -327,7 +328,7 @@ export function Game({ stage, view, ctx }: { stage: Stage; view: Snapshot; ctx: 
           ) : card ? (
             <Table s={s} />
           ) : (
-            <Middle>{quiet ? <Call s={s} /> : <div class="call" />}</Middle>
+            <Middle s={s}>{quiet ? <Call s={s} /> : <div class="call" />}</Middle>
           )}
         </div>
       </Board>

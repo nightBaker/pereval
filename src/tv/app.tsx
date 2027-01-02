@@ -3,7 +3,7 @@ import type { ClientMessage } from '../shared/protocol.ts';
 import { usePlayback } from '../ui/playback.ts';
 import { vault, type Link, type LinkStatus, type OpenLink, type Snapshot } from '../ui/socket.ts';
 import { Sound } from '../ui/sound.ts';
-import { Mark } from '../ui/icons.tsx';
+import { Wordmark } from '../ui/city.tsx';
 import { useWakeLock } from '../ui/wake.ts';
 import { Finish } from './finish.tsx';
 import { Game } from './game.tsx';
@@ -131,10 +131,7 @@ export function TvApp({ open, demo, web }: { open: OpenLink; demo?: boolean; web
   if (!hello || !view) {
     screen = (
       <div class="tv-wait">
-        <div class="wordmark">
-          <Mark class="mark" />
-          <h1>Перевал</h1>
-        </div>
+        <Wordmark />
         <p>{status === 'offline' ? 'Нет связи с сервером. Пробуем ещё раз.' : 'Раскладываем поле'}</p>
       </div>
     );

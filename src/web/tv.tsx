@@ -8,7 +8,7 @@ import type { ServerMessage } from '../shared/protocol.ts';
 import { Room, type Client, type RoomSave } from '../shared/room.ts';
 import { TvApp } from '../tv/app.tsx';
 import '../tv/tv.css';
-import { Mark } from '../ui/icons.tsx';
+import { Wordmark } from '../ui/city.tsx';
 import { vault, type OpenLink } from '../ui/socket.ts';
 import { localBrokers, localPace } from './local.ts';
 
@@ -142,10 +142,7 @@ function Gate() {
   return (
     <div class="tv">
       <div class="tv-wait">
-        <div class="wordmark">
-          <Mark class="mark" />
-          <h1>Перевал</h1>
-        </div>
+        <Wordmark />
         {step === 'busy' ? (
           <>
             <p>Игра открыта в другой вкладке этого браузера.</p>

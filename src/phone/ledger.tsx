@@ -18,13 +18,13 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
     return (
       <main class="p-main">
         <section class="box">
-          <h3>На плато</h3>
+          <h3>В Сити</h3>
           <Line title="Доход в месяц" value={$(me.plateau.income)} tone="good" strong />
-          <Line title="При выходе на плато" value={$(me.plateau.base)} />
+          <Line title="При подъёме в Сити" value={$(me.plateau.base)} />
           <Line title="Добавили проекты и события" value={$(me.plateau.income - me.plateau.base, true)} />
           <Line title="Деньги" value={$(me.cash)} />
         </section>
-        <p class="tip">Долгов и ежемесячных расходов на плато нет. Осталось дойти до своей вершины.</p>
+        <p class="tip">Долгов и ежемесячных расходов в Сити нет. Осталось накопить и дойти до своей башни.</p>
         {playing && <Transfer ctx={ctx} />}
       </main>
     );
@@ -35,7 +35,7 @@ export function Ledger({ ctx }: { ctx: Ctx }) {
       <section class="box">
         <h3>Свобода {percent(f.freedom)}</h3>
         <Meter value={f.freedom} open={f.free} />
-        <p class="box-note">{f.free ? 'Пассивный доход покрывает расходы. Пройти перевал можно в свой ход.' : `До перевала не хватает ${$(Math.max(0, f.expenses - f.passive))} пассивного дохода в месяц.`}</p>
+        <p class="box-note">{f.free ? 'Пассивный доход покрывает расходы. Подняться в Сити можно в свой ход.' : `До Сити не хватает ${$(Math.max(0, f.expenses - f.passive))} пассивного дохода в месяц.`}</p>
       </section>
 
       <section class="box">

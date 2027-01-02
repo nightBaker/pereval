@@ -1,13 +1,8 @@
 /** Собирает демо в один файл dist/demo.html: играть можно без сервера и установки. */
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
+import { fontFiles } from './fonts.mjs';
 
-const data = (file, type) => `data:${type};base64,${fs.readFileSync(file).toString('base64')}`;
-const font = (name) => {
-  const [short, weight, tag] = name.split('-');
-  const pkg = short === 'golos' ? 'golos-text' : short;
-  return data(`node_modules/@fontsource/${pkg}/files/${pkg}-${tag === 'cyr' ? 'cyrillic' : 'latin'}-${weight}-normal.woff2`, 'font/woff2');
-};
 const fonts = [];
 const css = {
   name: 'css-text',
@@ -21,7 +16,7 @@ const css = {
   },
 };
 const js = await esbuild.build({ entryPoints: ['src/demo/main.tsx'], bundle: true, write: false, format: 'iife', loader: { '.mp4': 'dataurl' }, jsx: 'automatic', jsxImportSource: 'preact', target: 'es2020', charset: 'utf8', minify: true, legalComments: 'none', plugins: [css] });
-const faces = fonts.join('\n').replace(/url\(["']?fonts\/([\w-]+)\.woff2["']?\)/g, (_, n) => `url(${font(n)})`);
+const faces = fonts.join('\n').replace(/url\(["']?fonts\/([\w-]+)\.woff2["']?\)/g, (_, n) => `url(data:font/woff2;base64,${fs.readFileSync(fontFiles.find((f) => f.name === n).file).toString('base64')})`);
 const shell = fs.readFileSync('src/demo/shell.html', 'utf8');
 const html = shell.replace('/*REMOTE*/', () => fs.readFileSync('src/demo/remote.js', 'utf8')).replace('/*FONTS*/', () => faces).replace('/*SCRIPT*/', () => js.outputFiles[0].text.replace(/<\/script/g, '<\\/script'));
 fs.mkdirSync('dist', { recursive: true });

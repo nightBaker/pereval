@@ -2,7 +2,7 @@
   "name": "pereval",
   "version": "1.0.0",
   "private": true,
-  "description": "«Перевал» — настольная игра о деньгах для компании: карта на телевизоре, ходы на телефонах",
+  "description": "«Мегаполис»: настольная игра о деньгах для компании. Поле на телевизоре, ходы на телефонах",
   "type": "module",
   "engines": {
     "node": ">=18"
@@ -19,8 +19,7 @@
   },
   "devDependencies": {
     "@fontsource/golos-text": "^6.0.2",
-    "@fontsource/jost": "^6.0.2",
-    "@fontsource/sofia-sans-extra-condensed": "^6.0.1",
+    "@fontsource/overpass": "^6.0.2",
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",

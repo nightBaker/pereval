@@ -27,42 +27,37 @@ function ring(count: number, size: number, depth: number, inset: number): Cell[]
   });
 }
 
-/** Внешний круг, «Долина»: 8 клеток на сторону. */
-export const VALLEY_DEPTH = 136;
+/** Внешний круг, улицы города: 8 клеток на сторону. */
+const VALLEY_DEPTH = 132;
 export const VALLEY_CELLS = ring(28, BOARD, VALLEY_DEPTH, 0);
 
-/** Внутренний круг, «Плато»: 7 клеток на сторону. */
-const PLATEAU_INSET = 150;
-const PLATEAU_DEPTH = 86;
+/** Кольцевая дорога между улицами и «Сити». */
+const ROAD = 28;
+
+/** Внутренний круг, «Сити»: 7 клеток на сторону. */
+const PLATEAU_INSET = VALLEY_DEPTH + ROAD;
+const PLATEAU_DEPTH = 84;
 export const PLATEAU_CELLS = ring(24, BOARD - 2 * PLATEAU_INSET, PLATEAU_DEPTH, PLATEAU_INSET);
 
-/** Отступ до свободной середины доски: с внутренним кругом и без него. */
-export const CENTER_TIGHT = PLATEAU_INSET + PLATEAU_DEPTH + 10;
-export const CENTER_WIDE = VALLEY_DEPTH + 12;
-
-/** Места фишек на одной клетке. Пока фишек мало, они стоят на знаке и не закрывают название, потом занимают всю клетку. */
+/** Места фишек на одной клетке. Пока фишек мало, они не закрывают название, потом занимают всю клетку. */
 export function seat(cell: Cell, label: 'above' | 'below', i: number, n: number): { x: number; y: number; size: number } {
-  // Сколько места по высоте занимает название: у улиц оно сверху, у остальных клеток под знаком.
-  const big = cell.h > 120;
-  const taken = label === 'below' ? cell.h / 2 - (cell.side === 'corner' && big ? 9 : big ? 17 : 10) : cell.side === 'bottom' ? 60 : cell.side === 'top' ? 36 : 48;
-  const band = label === 'above' && (cell.side === 'left' || cell.side === 'right') ? 28 : 0;
-  const x = cell.x + (cell.side === 'right' ? band : 0);
-  const w = cell.w - band;
+  // У домов внешнего круга название сверху, у башен «Сити» под знаком.
+  const taken = label === 'below' ? 34 : cell.side === 'corner' ? 62 : 52;
   const plan = (top: number, h: number) => {
     let best = { cols: 1, size: 0, top, h };
     for (let cols = 1; cols <= n; cols++) {
-      const size = Math.min(62, (w - 6) / cols - 4, h / Math.ceil(n / cols) - 4);
+      const size = Math.min(62, (cell.w - 8) / cols - 4, h / Math.ceil(n / cols) - 4);
       if (size > best.size) best = { cols, size, top, h };
     }
     return best;
   };
-  const clear = label === 'below' ? plan(4, cell.h - taken - 4) : plan(taken, cell.h - taken - 2);
+  const clear = label === 'below' ? plan(3, cell.h - taken - 3) : plan(taken, cell.h - taken - 4);
   const p = clear.size >= 38 ? clear : plan(3, cell.h - 6);
   const rows = Math.ceil(n / p.cols);
   const pitch = p.size + 4;
   const inRow = Math.min(p.cols, n - Math.floor(i / p.cols) * p.cols);
   return {
-    x: x + w / 2 + ((i % p.cols) - (inRow - 1) / 2) * pitch,
+    x: cell.x + cell.w / 2 + ((i % p.cols) - (inRow - 1) / 2) * pitch,
     y: cell.y + p.top + p.h / 2 + (Math.floor(i / p.cols) - (rows - 1) / 2) * pitch,
     size: p.size,
   };

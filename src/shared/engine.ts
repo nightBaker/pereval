@@ -113,8 +113,8 @@ export function updateProfile(s: GameState, id: PlayerId, patch: { name?: string
     p.color = patch.color;
   }
   if (patch.peakId !== undefined) {
-    if (!PEAKS.some((k) => k.id === patch.peakId)) fail('Нет такой вершины.');
-    if (s.players.some((o) => o.id !== id && o.peakId === patch.peakId)) fail('Эту вершину уже выбрали.');
+    if (!PEAKS.some((k) => k.id === patch.peakId)) fail('Нет такой башни.');
+    if (s.players.some((o) => o.id !== id && o.peakId === patch.peakId)) fail('Эту башню уже выбрали.');
     p.peakId = patch.peakId;
   }
   if (patch.professionId !== undefined) {
@@ -208,7 +208,7 @@ export function startGame(s: GameState): void {
   s.phase = 'play';
   s.round = 1;
   s.weather = { now: 'clear', next: pickWeather(s, 'clear'), left: WEATHER_ROUNDS };
-  log(s, null, 'Партия началась. Удачной дороги!', 'good');
+  log(s, null, 'Партия началась. Город ждёт!', 'good');
   beginTurn(s, 0);
 }
 
@@ -410,7 +410,7 @@ function roll(s: GameState, p: Player, count?: number): void {
 function payday(s: GameState, p: Player): void {
   if (p.plateau) {
     pay(s, p, p.plateau.income);
-    log(s, p, `получает доход плато ${M(p.plateau.income)}`, 'good');
+    log(s, p, `получает доход в Сити ${M(p.plateau.income)}`, 'good');
     return;
   }
   const f = finance(s, p);
@@ -491,7 +491,7 @@ function landPlateau(s: GameState, p: Player): void {
   switch (space) {
     case 'income':
       t.stage = 'end';
-      result(s, 'good', `Доход плато: ${M(side.income)}.`);
+      result(s, 'good', `Доход в Сити: ${M(side.income)}.`);
       return;
     case 'project':
       table(s, 'project', draw(s, 'project', (id) => s.players.some((o) => o.plateau?.projects.some((x) => x.id === id))));
@@ -500,7 +500,7 @@ function landPlateau(s: GameState, p: Player): void {
     case 'peak':
       if (PEAK_SPACES[PEAKS.findIndex((k) => k.id === p.peakId)] === p.pos) {
         t.stage = 'end';
-        result(s, 'plain', `Ваша вершина перед вами. До неё не хватает ${M(PEAK_COST - p.cash)}.`);
+        result(s, 'plain', `Ваша башня перед вами. До вершины не хватает ${M(PEAK_COST - p.cash)}.`);
         return;
       }
       table(s, 'event', draw(s, 'event'));
@@ -513,7 +513,7 @@ function landPlateau(s: GameState, p: Player): void {
     case 'slide':
       if (side.projects.length === 0) {
         t.stage = 'end';
-        result(s, 'plain', 'Лавина сошла мимо: проектов у вас пока нет.');
+        result(s, 'plain', 'Свет мигнул и вернулся: проектов у вас пока нет.');
       } else t.stage = 'slide';
       return;
     case 'audit': {
@@ -586,16 +586,16 @@ function applyEffect(s: GameState, e: MarketEffect): void {
     }
     case 'salary':
       for (const p of everyone) p.salary += Math.round((p.salary * e.pct) / 1000) * 10;
-      return result(s, 'good', `Зарплата у всех в долине выросла на ${e.pct}%.`);
+      return result(s, 'good', `Зарплата у всех в городе выросла на ${e.pct}%.`);
     case 'living':
       for (const p of everyone) p.living += Math.round((p.living * e.pct) / 1000) * 10;
-      return result(s, 'bad', `Расходы на жизнь у всех в долине выросли на ${e.pct}%.`);
+      return result(s, 'bad', `Расходы на жизнь у всех в городе выросли на ${e.pct}%.`);
     case 'weather':
       setWeather(s, e.to);
       return result(s, 'plain', WEATHER[e.to].text);
     case 'will':
       for (const p of everyone) p.will = Math.min(MAX_WILL, p.will + e.add);
-      return result(s, 'good', 'У всех в долине плюс одна воля.');
+      return result(s, 'good', 'У всех в городе плюс одна воля.');
   }
 }
 
@@ -774,8 +774,8 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       return roll(s, p, a.dice);
 
     case 'cross': {
-      if (!mine || (t.stage !== 'roll' && t.stage !== 'end')) fail('Перейти перевал можно только в свой ход.');
-      if (p.track !== 'valley') fail('Вы уже на плато.');
+      if (!mine || (t.stage !== 'roll' && t.stage !== 'end')) fail('Подняться в Сити можно только в свой ход.');
+      if (p.track !== 'valley') fail('Вы уже в Сити.');
       if (!finance(s, p).free) fail('Пассивный доход пока меньше расходов.');
       if (p.cash < 0) fail('Сначала выйдите из минуса.');
       const income = plateauIncome(s, p);
@@ -783,7 +783,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       p.stats.crossedOnTurn = p.stats.turns;
       p.stats.passive.push(finance(s, p).passive);
       emit(s, { k: 'cross', p: id });
-      log(s, p, `проходит перевал со свободой ${percent}%`, 'good');
+      log(s, p, `поднимается в Сити со свободой ${percent}%`, 'good');
       if (s.settings.mode === 'short') return finish(s, p);
       p.track = 'plateau';
       p.pos = 0;
@@ -796,7 +796,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       p.freeDice = 0;
       s.offers = s.offers.filter((o) => o.from !== id && o.to !== id);
       pay(s, p, income);
-      result(s, 'good', `Доход плато теперь ${M(income)} в месяц. Курс на вершину «${peakById(p.peakId).name}».`);
+      result(s, 'good', `Доход в Сити ${M(income)} в месяц. Ваша башня: «${peakById(p.peakId).name}».`);
       return;
     }
 
@@ -1151,7 +1151,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       return borrow(s, p, a.amount);
 
     case 'repay': {
-      if (p.track !== 'valley') fail('На плато долгов нет.');
+      if (p.track !== 'valley') fail('В Сити долгов нет.');
       if (a.debt === 'loan') {
         const amount = int(a.amount, 1, p.loan);
         if (amount > p.cash) fail('Не хватает денег.');
@@ -1300,7 +1300,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       }
       p.plateau!.projects.push({ id: card.id, title: card.title, flow: card.flow, cost: card.cost });
       p.plateau!.income += card.flow;
-      result(s, 'good', `Проект запущен. Доход плато вырос до ${M(p.plateau!.income)}.`);
+      result(s, 'good', `Проект запущен. Доход в Сити вырос до ${M(p.plateau!.income)}.`);
       log(s, p, `запускает проект «${card.title}», доход растёт на ${M(card.flow)}`, 'good');
       t.stage = 'end';
       return;
@@ -1310,7 +1310,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
       need('peak');
       if (p.cash < PEAK_COST) fail('Пока не хватает денег.');
       pay(s, p, -PEAK_COST);
-      log(s, p, `покоряет вершину «${peakById(p.peakId).name}»: ${peakById(p.peakId).dream}`, 'good');
+      log(s, p, `на вершине башни «${peakById(p.peakId).name}»: ${peakById(p.peakId).dream}`, 'good');
       return finish(s, p);
     }
 
@@ -1321,14 +1321,14 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
         const sum = Math.round(side.income * 0.5);
         if (sum > p.cash) fail('Не хватает денег.');
         pay(s, p, -sum);
-        result(s, 'bad', `Спасатели успели. Это стоило ${M(sum)}.`);
-        log(s, p, `спасает проекты от лавины за ${M(sum)}`);
+        result(s, 'bad', `Аварийная бригада успела. Это стоило ${M(sum)}.`);
+        log(s, p, `спасает проекты от блэкаута за ${M(sum)}`);
       } else if (a.how === 'lose') {
         const weakest = [...side.projects].sort((x, y) => x.flow - y.flow)[0];
         side.projects = side.projects.filter((x) => x !== weakest);
         side.income -= weakest.flow;
-        result(s, 'bad', `Лавина унесла проект «${weakest.title}».`);
-        log(s, p, `теряет под лавиной проект «${weakest.title}»`, 'bad');
+        result(s, 'bad', `Без света закрылся проект «${weakest.title}».`);
+        log(s, p, `теряет в блэкауте проект «${weakest.title}»`, 'bad');
       } else fail('Нет такого варианта.');
       t.stage = 'end';
       return;
@@ -1337,7 +1337,7 @@ export function mutate(s: GameState, id: PlayerId, a: Action): void {
     case 'endTurn': {
       if (!mine) fail('Сейчас ходит другой игрок.');
       if (t.stage === 'project' || t.stage === 'peak') {
-        // Отказ от проекта или вершины.
+        // Отказ от проекта или подъёма на вершину.
         if (t.stage === 'peak') {
           landPlateau(s, p);
           return;

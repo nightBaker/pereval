@@ -1,18 +1,14 @@
 /** Собирает сервер и страницы в dist. npm run build, с --watch пересобирает при изменениях. */
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
+import { copyFonts } from './fonts.mjs';
 
 const watch = process.argv.includes('--watch');
 const out = 'dist/public';
 fs.rmSync('dist', { recursive: true, force: true });
-fs.mkdirSync(`${out}/fonts`, { recursive: true });
+fs.mkdirSync(out, { recursive: true });
 
-for (const [pkg, short, weights] of [['jost', 'jost', [600, 800]], ['golos-text', 'golos', [400, 600]]]) {
-  for (const w of weights) {
-    for (const [set, tag] of [['cyrillic', 'cyr'], ['latin', 'lat']]) fs.copyFileSync(`node_modules/@fontsource/${pkg}/files/${pkg}-${set}-${w}-normal.woff2`, `${out}/fonts/${short}-${w}-${tag}.woff2`);
-  }
-  fs.copyFileSync(`node_modules/@fontsource/${pkg}/LICENSE`, `${out}/fonts/${short}-LICENSE.txt`);
-}
+copyFonts(`${out}/fonts`);
 fs.copyFileSync('assets/icon.svg', `${out}/icon.svg`);
 
 // Лицензии всего, что попало в сборку.
@@ -30,8 +26,8 @@ const page = (name, title, viewport) => `<!DOCTYPE html>
 <meta charset="utf-8">
 <title>${title}</title>
 <meta name="viewport" content="${viewport}">
-<meta name="theme-color" content="#14513f">
-<meta name="description" content="Перевал: игра о деньгах и свободе. Поле на телевизоре, ходы на телефонах.">
+<meta name="theme-color" content="#1b66b0">
+<meta name="description" content="Мегаполис: настольная игра о деньгах. Поднимитесь с городских улиц на вершину своей башни. Поле на телевизоре, ходы на телефонах.">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/${name}.css">
 </head>
@@ -42,8 +38,8 @@ const page = (name, title, viewport) => `<!DOCTYPE html>
 </body>
 </html>
 `;
-fs.writeFileSync(`${out}/tv.html`, page('tv', 'Перевал', 'width=device-width, initial-scale=1'));
-fs.writeFileSync(`${out}/phone.html`, page('phone', 'Перевал', 'width=device-width, initial-scale=1, viewport-fit=cover'));
+fs.writeFileSync(`${out}/tv.html`, page('tv', 'Мегаполис', 'width=device-width, initial-scale=1'));
+fs.writeFileSync(`${out}/phone.html`, page('phone', 'Мегаполис', 'width=device-width, initial-scale=1, viewport-fit=cover'));
 
 const web = { bundle: true, minify: !watch, jsx: 'automatic', jsxImportSource: 'preact', external: ['*.woff2', '*.svg'], loader: { '.mp4': 'dataurl' }, legalComments: 'none', logLevel: 'info', format: 'iife', charset: 'utf8' };
 const jobs = [

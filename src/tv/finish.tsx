@@ -4,6 +4,8 @@ import type { CurrencyId, Player } from '../shared/types.ts';
 import { money, percent, shortMoney } from '../ui/format.ts';
 import { Piece } from '../ui/icons.tsx';
 import type { Snapshot } from '../ui/socket.ts';
+import { Skyline } from '../ui/city.tsx';
+import { Towers } from '../ui/towers.tsx';
 import type { TvContext } from './app.tsx';
 
 const W = 880;
@@ -16,7 +18,7 @@ function niceStep(max: number): number {
   return [1, 2, 2.5, 5, 10].map((k) => k * pow).find((k) => k >= raw) ?? raw;
 }
 
-/** Пассивный доход в долине по ходам: видно, кто и когда ускорился. */
+/** Пассивный доход в городе по ходам: видно, кто и когда ускорился. */
 function PassiveChart({ players, c }: { players: Player[]; c: CurrencyId }) {
   const lines = players.filter((p) => p.stats.passive.length > 1);
   const turns = Math.max(2, ...lines.map((p) => p.stats.passive.length));
@@ -81,15 +83,15 @@ export function Finish({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
   const headline = !winner
     ? 'Партия закончена'
     : claimed
-      ? `${winner.name}: вершина «${peak!.name}» покорена!`
+      ? `${winner.name} на вершине!`
       : s.lastRound
         ? `${winner.name} ближе всех к цели`
-        : `${winner.name}: перевал пройден!`;
-  const sub = claimed ? `${peak!.dream}. ${peak!.text}` : s.lastRound ? 'Время вышло, места по итогам последнего круга.' : 'Пассивный доход покрыл все расходы. Теперь работать необязательно.';
+        : `${winner.name} поднимается в Сити!`;
+  const sub = claimed ? `Башня «${peak!.name}». ${peak!.dream}: ${peak!.text[0].toLowerCase()}${peak!.text.slice(1)}` : s.lastRound ? 'Время вышло, места по итогам последнего круга.' : 'Пассивный доход покрыл все расходы. Теперь работать необязательно.';
 
   const note = (p: Player): string => {
     if (p.left) return 'вышел из игры';
-    if (p.plateau) return `плато, доход ${money(p.plateau.income, c)}, до вершины ${percent(Math.min(1, Math.max(0, p.id === s.winner && claimed ? PEAK_COST : p.cash) / PEAK_COST))}`;
+    if (p.plateau) return `Сити, доход ${money(p.plateau.income, c)}, до вершины ${percent(Math.min(1, Math.max(0, p.id === s.winner && claimed ? PEAK_COST : p.cash) / PEAK_COST))}`;
     return `свобода ${percent(finance(s, p).freedom)}, пассивный доход ${money(finance(s, p).passive, c)}`;
   };
   const most = (pick: (p: Player) => number) => [...order].sort((a, b) => pick(b) - pick(a))[0];
@@ -102,12 +104,19 @@ export function Finish({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
 
   return (
     <div class="finish">
+      <Skyline />
       <header>
         {winner && <Piece color={winner.color} />}
         <div>
           <h1>{headline}</h1>
           <p>{sub}</p>
+          {ctx.control && (
+            <button class="tv-button" autoFocus onClick={() => ctx.send({ m: 'rematch' })}>
+              Сыграть ещё
+            </button>
+          )}
         </div>
+        <Towers s={s} />
       </header>
       <section class="finish-list">
         <h2>Места</h2>
@@ -127,7 +136,7 @@ export function Finish({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
         </ol>
       </section>
       <section class="finish-chart">
-        <h2>Пассивный доход в долине</h2>
+        <h2>Пассивный доход в городе</h2>
         <PassiveChart players={order} c={c} />
         <ul class="awards">
           {awards.map((a) => (
@@ -139,11 +148,6 @@ export function Finish({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
           ))}
         </ul>
       </section>
-      {ctx.control && (
-        <button class="tv-button finish-again" autoFocus onClick={() => ctx.send({ m: 'rematch' })}>
-          Сыграть ещё
-        </button>
-      )}
     </div>
   );
 }

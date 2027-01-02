@@ -3,6 +3,7 @@ import { MAX_PLAYERS, PEAKS, PLAYER_COLORS, PROFESSIONS, professionById } from '
 import { showCode } from '../net/secret.ts';
 import { finance } from '../shared/finance.ts';
 import { Bot, PROFESSION_ICONS, Piece, X } from '../ui/icons.tsx';
+import { Crown } from '../ui/towers.tsx';
 import type { Ctx } from './context.ts';
 import { Rules } from './rules.tsx';
 import { SettingsBox } from './settings.tsx';
@@ -101,16 +102,17 @@ export function PhoneLobby({ ctx }: { ctx: Ctx }) {
 
         {s.settings.mode === 'full' && (
           <section class="box">
-            <h3>Ваша вершина</h3>
-            <p class="box-note">Цена у всех одинаковая, место на плато разное. Выбирайте мечту по душе.</p>
+            <h3>Ваша башня</h3>
+            <p class="box-note">На вершине каждой башни чья-то мечта. Цена у всех одинаковая, выбирайте по душе.</p>
             <div class="options">
               {PEAKS.map((k) => {
                 const who = taken((p) => p.peakId, k.id);
                 return (
                   <button key={k.id} class={me.peakId === k.id ? 'on' : ''} disabled={!!who} onClick={() => send({ m: 'profile', patch: { peakId: k.id } })}>
+                    <Crown peak={k.id} />
                     <span>
                       <b>{k.dream}</b>
-                      <small>{who ? `Занята: ${who.name}` : k.text}</small>
+                      <small>{who ? `Занята: ${who.name}` : `Башня «${k.name}». ${k.text}`}</small>
                     </span>
                   </button>
                 );

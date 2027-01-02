@@ -1,15 +1,16 @@
 import { MAX_PLAYERS, peakById, professionById } from '../shared/data.ts';
 import { showCode } from '../net/secret.ts';
 import { plural } from '../ui/format.ts';
-import { Bot, Mark, Piece } from '../ui/icons.tsx';
+import { Wordmark } from '../ui/city.tsx';
+import { Bot, Piece } from '../ui/icons.tsx';
 import { Qr } from '../ui/qr.tsx';
 import type { Snapshot } from '../ui/socket.ts';
 import type { TvContext } from './app.tsx';
-import { Board } from './board.tsx';
+import { Board, Sky } from './board.tsx';
 
 export const MODE_TEXT = {
-  short: { title: 'До перевала', text: 'Побеждает первый, чей пассивный доход покрыл расходы.', time: 'около часа' },
-  full: { title: 'До вершины', text: 'Пройти перевал и покорить свою вершину на плато.', time: 'полтора-два часа' },
+  short: { title: 'До Сити', text: 'Побеждает первый, чей пассивный доход покрыл расходы.', time: 'около часа' },
+  full: { title: 'До вершины', text: 'Подняться в Сити и достигнуть вершины своей башни.', time: 'полтора-два часа' },
 };
 
 export function Lobby({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
@@ -22,11 +23,9 @@ export function Lobby({ snap, ctx }: { snap: Snapshot; ctx: TvContext }) {
     <div class="lobby">
       <Board s={s} full={false}>
         <div class="center wide">
+          <Sky weather={s.weather.now} />
           <div class="lobby-join">
-            <div class="wordmark">
-              <Mark class="mark" />
-              <h1>Перевал</h1>
-            </div>
+            <Wordmark />
             {ctx.demo ? (
               <div class="lobby-demo">
                 <p>В настоящей игре здесь QR-код: гости наводят камеру и входят со своих телефонов.</p>

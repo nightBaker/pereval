@@ -28,7 +28,7 @@ export interface Finance {
   lines: { id: string; title: string; amount: number }[];
   expenses: number;
   cashflow: number;
-  /** Пассивный доход делить на расходы: 1 и больше открывает перевал. */
+  /** Пассивный доход делить на расходы: 1 и больше открывает лифт в Сити. */
   freedom: number;
   free: boolean;
   assets: number;
@@ -162,7 +162,7 @@ export function donationFor(c: Climate, p: Player): number {
   return round10(finance(c, p).income * 0.1);
 }
 
-/** Доход, с которым игрок начнёт на плато, если перейдёт перевал сейчас. */
+/** Доход, с которым игрок начнёт в Сити, если поднимется сейчас. */
 export function plateauIncome(c: Climate, p: Player): number {
   const ratio = Math.min(PLATEAU_MAX_RATIO, Math.max(1, finance(c, p).freedom));
   return Math.round((PLATEAU_BASE_INCOME * ratio) / 1000) * 1000;

@@ -14,8 +14,9 @@ import { percent, plural } from '../ui/format.ts';
 import { Piece } from '../ui/icons.tsx';
 import type { DiceShow } from '../ui/playback.ts';
 import { SharesBar, ownerSlices, poolSlices, voteText } from '../ui/shares.tsx';
+import { Climb, Tower } from '../ui/towers.tsx';
 import type { Ctx } from './context.ts';
-import { Change, Line, Meter, Stepper, WillPips } from './parts.tsx';
+import { Change, Line, Stepper, WillPips } from './parts.tsx';
 
 /** Экран хода: сверху то, что на столе, снизу кнопки решения. */
 function Screen({ children, actions }: { children: ComponentChildren; actions?: ComponentChildren }) {
@@ -145,26 +146,30 @@ function Watch({ ctx }: { ctx: Ctx }) {
 }
 
 function Progress({ ctx, f }: { ctx: Ctx; f: ReturnType<typeof finance> }) {
-  const { me, $ } = ctx;
+  const { s, me, $ } = ctx;
   if (me.plateau) {
     const need = Math.max(0, PEAK_COST - me.cash);
     return (
-      <section class="box">
-        <h3>Вершина «{peakById(me.peakId).name}»</h3>
-        <Meter value={me.cash / PEAK_COST} />
-        <Line title="Цена вершины" value={$(PEAK_COST)} />
-        <Line title={need ? 'Осталось накопить' : 'Денег хватает'} value={need ? $(need) : 'Идите к вершине'} tone={need ? undefined : 'good'} />
-        <Line title="До вершины клеток" value={String((peakSpaceOf(me) - me.pos + 24) % 24 || 24)} />
+      <section class="box climb">
+        <Climb s={s} p={me} />
+        <div>
+          <h3>Башня «{peakById(me.peakId).name}»</h3>
+          <Line title="Цена вершины" value={$(PEAK_COST)} />
+          <Line title={need ? 'Осталось накопить' : 'Денег хватает'} value={need ? $(need) : 'Идите к башне'} tone={need ? undefined : 'good'} />
+          <Line title="До башни клеток" value={String((peakSpaceOf(me) - me.pos + 24) % 24 || 24)} />
+        </div>
       </section>
     );
   }
   return (
-    <section class="box">
-      <h3>Путь к перевалу</h3>
-      <Meter value={f.freedom} open={f.free} />
-      <Line title="Пассивный доход" value={$(f.passive)} />
-      <Line title="Расходы" value={$(f.expenses)} />
-      <Line title="Воля" value={<WillPips will={me.will} max={MAX_WILL} />} />
+    <section class="box climb">
+      <Climb s={s} p={me} />
+      <div>
+        <h3>{s.settings.mode === 'short' ? 'Путь в Сити' : `Башня «${peakById(me.peakId).name}»`}</h3>
+        <Line title="Пассивный доход" value={$(f.passive)} />
+        <Line title="Расходы" value={$(f.expenses)} />
+        <Line title="Воля" value={<WillPips will={me.will} max={MAX_WILL} />} />
+      </div>
     </section>
   );
 }
@@ -197,7 +202,7 @@ function Roll({ ctx }: { ctx: Ctx }) {
           )}
           {free && (
             <button class="btn huge" onClick={() => act({ t: 'cross' })}>
-              Пройти перевал
+              Подняться в Сити
             </button>
           )}
           {roll}
@@ -215,14 +220,14 @@ function CrossInfo({ ctx, f, income }: { ctx: Ctx; f: ReturnType<typeof finance>
   const short = ctx.s.settings.mode === 'short';
   return (
     <section class="box accent">
-      <h3>Перевал открыт</h3>
+      <h3>Лифт в Сити открыт</h3>
       {short ? (
-        <p>Пассивный доход покрыл расходы. Пройдите перевал, и победа ваша.</p>
+        <p>Пассивный доход покрыл расходы. Поднимитесь в Сити, и победа ваша.</p>
       ) : (
         <>
-          <p>Имущество и долги останутся в долине, на плато вас ждут другие суммы. Чем больше запас свободы, тем выше доход: максимум при 200%.</p>
+          <p>Имущество и долги останутся внизу, в Сити вас ждут другие суммы. Чем больше запас свободы, тем выше доход: максимум при 200%.</p>
           <Line title="Ваша свобода" value={percent(f.freedom)} />
-          <Line title="Доход плато" value={income} tone="good" />
+          <Line title="Доход в Сити" value={income} tone="good" />
         </>
       )}
     </section>
@@ -241,7 +246,7 @@ function End({ ctx }: { ctx: Ctx }) {
         <>
           {free && (
             <button class="btn" onClick={() => act({ t: 'cross' })}>
-              Пройти перевал
+              Подняться в Сити
             </button>
           )}
           <button class={`btn ${free ? 'second' : ''}`} disabled={!!broke} onClick={() => act({ t: 'endTurn' })}>
@@ -837,7 +842,7 @@ function Want({ ctx }: { ctx: Ctx }) {
         <>
           <button class="btn choice" disabled={me.will < 1} onClick={() => act({ t: 'want', how: 'will' })}>
             <b>Устоять</b>
-            <span>{me.will < 1 ? 'Воля закончилась. Её восстанавливает привал' : `Минус одна воля, останется ${me.will - 1}`}</span>
+            <span>{me.will < 1 ? 'Воля закончилась. Её восстанавливает парк' : `Минус одна воля, останется ${me.will - 1}`}</span>
           </button>
           <button class="btn choice" disabled={me.cash < cost} onClick={() => act({ t: 'want', how: 'cash' })}>
             <b>Купить за {$(cost)}</b>
@@ -858,7 +863,7 @@ function Want({ ctx }: { ctx: Ctx }) {
   );
 }
 
-// ─── Школа, привал, фонд ─────────────────────────────────────────────────────
+// ─── Школа, парк, фонд ──────────────────────────────────────────────────────
 
 function School({ ctx }: { ctx: Ctx }) {
   const { me, act, $ } = ctx;
@@ -913,7 +918,7 @@ function Donate({ ctx }: { ctx: Ctx }) {
   );
 }
 
-// ─── Плато ───────────────────────────────────────────────────────────────────
+// ─── Сити ────────────────────────────────────────────────────────────────────
 
 function Project({ ctx }: { ctx: Ctx }) {
   const { s, me, act, $ } = ctx;
@@ -937,31 +942,40 @@ function Project({ ctx }: { ctx: Ctx }) {
         <h3>Если вложиться</h3>
         {card.need && <Line title="Шанс на успех" value={`${Math.round(((7 - card.need) / 6) * 100)}%`} />}
         <Line title="Окупится" value={`за ${Math.ceil(card.cost / card.flow)} ${plural(Math.ceil(card.cost / card.flow), 'выплату', 'выплаты', 'выплат')}`} />
-        <Change title="Доход плато" from={$(me.plateau!.income)} to={$(me.plateau!.income + card.flow)} good />
+        <Change title="Доход в Сити" from={$(me.plateau!.income)} to={$(me.plateau!.income + card.flow)} good />
         <Line title="Останется денег" value={$(me.cash - card.cost)} tone={enough ? undefined : 'bad'} />
       </section>
     </Screen>
   );
 }
 
+function PeakNotice({ me, children }: { me: Player; children?: ComponentChildren }) {
+  const peak = peakById(me.peakId);
+  return (
+    <div class="notice peak-notice">
+      <Tower peak={peak.id} color={me.color} level={1} />
+      <h2>Башня «{peak.name}»</h2>
+      <p>
+        <b>{peak.dream}.</b> {peak.text}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 function Peak({ ctx }: { ctx: Ctx }) {
   const { me, act, $ } = ctx;
-  const peak = peakById(me.peakId);
   return (
     <Screen
       actions={
         <button class="btn huge" onClick={() => act({ t: 'claim' })}>
-          Покорить вершину
+          Подняться на вершину
         </button>
       }
     >
-      <div class="notice peak-notice">
-        <h2>{peak.name}</h2>
-        <p>
-          <b>{peak.dream}.</b> {peak.text}
-        </p>
+      <PeakNotice me={me}>
         <p>Вы дошли, и {$(PEAK_COST)} у вас есть.</p>
-      </div>
+      </PeakNotice>
     </Screen>
   );
 }
@@ -999,7 +1013,7 @@ function Slide({ ctx }: { ctx: Ctx }) {
       actions={
         <>
           <button class="btn choice" disabled={me.cash < sum} onClick={() => act({ t: 'slide', how: 'pay' })}>
-            <b>Заплатить спасателям</b>
+            <b>Вызвать аварийную бригаду</b>
             <span>{$(-sum)}</span>
           </button>
           <button class="btn choice" onClick={() => act({ t: 'slide', how: 'lose' })}>
@@ -1120,7 +1134,7 @@ function Over({ ctx }: { ctx: Ctx }) {
       }
     >
       <Notice title={winner?.id === me.id ? 'Победа!' : `Ваше место: ${place}`}>{winner && winner.id !== me.id ? `Победитель ${winner.name}, итоги на большом экране.` : 'Итоги и график на большом экране.'}</Notice>
-      <Progress ctx={ctx} f={finance(s, me)} />
+      {me.plateau && winner?.id === me.id && !s.lastRound ? <PeakNotice me={me} /> : <Progress ctx={ctx} f={finance(s, me)} />}
       <section class="box">
         <h3>Ваша партия</h3>
         <Line title="Сделок" value={String(me.stats.deals)} />

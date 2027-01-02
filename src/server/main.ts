@@ -12,7 +12,7 @@ const pace = process.env.BOT_PACE ? Number(process.env.BOT_PACE) : undefined;
 startApp({ port, publicDir: path.join(__dirname, 'public'), dataDir, publicUrl, pace }).then(
   (app) => {
     const urls = joinOrigins(undefined, false, app.port, publicUrl);
-    console.log('\n  Перевал запущен\n');
+    console.log('\n  Мегаполис запущен\n');
     const at = urls.map((u) => u.replace(/^http:\/\//, ''));
     console.log('  1. Откройте в браузере телевизора:');
     for (const [i, u] of at.entries()) console.log(`       ${i ? 'или ' : ''}${u}`);

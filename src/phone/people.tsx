@@ -30,7 +30,7 @@ export function People({ ctx }: { ctx: Ctx }) {
                   {[professionById(p.professionId)?.title, p.id === me.id ? 'это вы' : '', p.left ? 'вышел из игры' : !online ? 'нет связи' : p.auto && !p.bot ? 'автопилот' : p.bot ? 'бот' : ''].filter(Boolean).join(', ')}
                 </small>
               </span>
-              <b class="player-sum">{p.plateau ? 'Плато' : percent(f.freedom)}</b>
+              <b class="player-sum">{p.plateau ? 'Сити' : percent(f.freedom)}</b>
             </button>
             {!p.plateau && <Meter value={f.freedom} open={f.free} />}
             {shown && (
@@ -38,7 +38,7 @@ export function People({ ctx }: { ctx: Ctx }) {
                 <Line title="Деньги" value={$(p.cash)} />
                 {p.plateau ? (
                   <>
-                    <Line title="Доход плато" value={$(p.plateau.income)} />
+                    <Line title="Доход в Сити" value={$(p.plateau.income)} />
                     <Line title="Проектов" value={String(p.plateau.projects.length)} />
                   </>
                 ) : (

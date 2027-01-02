@@ -127,7 +127,7 @@ export interface ProjectCard extends CardBase {
 
 export interface PlateauEventCard extends CardBase {
   type: 'event';
-  /** Доли месячного дохода на плато. */
+  /** Доли месячного дохода в Сити. */
   options: { label: string; hint?: string; cashPct?: number; flowPct?: number; dice?: number; skip?: number }[];
 }
 
@@ -180,12 +180,11 @@ export interface Profession {
 
 export interface Peak {
   id: string;
-  /** Название вершины на карте. */
+  /** Название башни на поле. */
   name: string;
-  /** Мечта, которая ждёт на вершине. */
+  /** Мечта, которая ждёт на вершине башни. */
   dream: string;
   text: string;
-  height: number;
 }
 
 // ─── Погода ──────────────────────────────────────────────────────────────────
@@ -209,9 +208,9 @@ export interface WeatherDef {
 // ─── Игрок ───────────────────────────────────────────────────────────────────
 
 export interface PlateauSide {
-  /** Ежемесячный доход на плато. */
+  /** Ежемесячный доход в Сити. */
   income: number;
-  /** Доход в момент выхода на плато. */
+  /** Доход в момент подъёма в Сити. */
   base: number;
   projects: { id: string; title: string; flow: number; cost: number }[];
 }
@@ -325,7 +324,7 @@ export interface Turn {
   /** Бросок по рискованной карточке. */
   gamble: { die: number; won: boolean } | null;
   result: TurnResult | null;
-  /** Во время этого движения игрок дошёл до своей вершины. */
+  /** Во время этого движения игрок дошёл до своей башни. */
   reachedPeak: boolean;
 }
 
@@ -358,7 +357,7 @@ export interface LogEntry {
 export type CurrencyId = 'usd' | 'eur' | 'rub' | 'kzt';
 
 export interface Settings {
-  /** short: победа на перевале. full: нужно покорить свою вершину. */
+  /** short: победа у лифта в Сити. full: нужно подняться на вершину своей башни. */
   mode: 'short' | 'full';
   currency: CurrencyId;
   /** Секунд на решение, 0 без ограничения. */

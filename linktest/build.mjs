@@ -9,7 +9,7 @@ const face = (family, pkg, weight) =>
       return `@font-face { font-family: '${family}'; font-weight: ${weight}; src: url(data:font/woff2;base64,${data}) format('woff2'); unicode-range: ${range}; }`;
     })
     .join('\n');
-const fonts = [face('Sofia Cond', 'sofia-sans-extra-condensed', 900), face('Golos', 'golos-text', 400), face('Golos', 'golos-text', 600)].join('\n');
+const fonts = [face('Overpass', 'overpass', 800), face('Golos', 'golos-text', 400), face('Golos', 'golos-text', 600)].join('\n');
 const qr = fs.readFileSync(at('../node_modules/qrcode-generator/dist/qrcode.js'), 'utf8');
 const html = fs.readFileSync(at('page.html'), 'utf8').replace('/*FONTS*/', () => fonts).replace('/*QR*/', () => qr);
 fs.mkdirSync(at('dist/'), { recursive: true });

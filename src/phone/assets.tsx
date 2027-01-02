@@ -28,7 +28,7 @@ export function Assets({ ctx }: { ctx: Ctx }) {
         ) : (
           <div class="notice">
             <h2>Проектов пока нет</h2>
-            <p>Остановитесь на клетке «Проект», чтобы вложиться и поднять доход плато.</p>
+            <p>Остановитесь на клетке «Проект», чтобы вложиться и поднять доход в Сити.</p>
           </div>
         )
       ) : (
@@ -36,7 +36,7 @@ export function Assets({ ctx }: { ctx: Ctx }) {
           {me.holdings.length === 0 && tickers.length === 0 && (
             <div class="notice">
               <h2>Имущества пока нет</h2>
-              <p>Оно появится после первой сделки. Именно имущество приносит пассивный доход и открывает перевал.</p>
+              <p>Оно появится после первой сделки. Именно имущество приносит пассивный доход и открывает лифт в Сити.</p>
             </div>
           )}
           {me.holdings.map((h) => (
@@ -68,7 +68,7 @@ export function Assets({ ctx }: { ctx: Ctx }) {
           {me.skills.map((k) => (
             <Line key={k} title={SKILLS[k].title} note={SKILLS[k].text} />
           ))}
-          {ctx.s.settings.mode === 'full' && <Line title={`Вершина «${peak.name}»`} note={peak.dream} />}
+          {ctx.s.settings.mode === 'full' && <Line title={`Башня «${peak.name}»`} note={peak.dream} />}
         </section>
       )}
     </main>

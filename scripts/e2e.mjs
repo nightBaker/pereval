@@ -115,7 +115,7 @@ for (const [i, name] of ['Аня', 'Константин К.', 'Вера'].entri
 }
 const host = phones[0].page;
 await host.click('text=Добавить бота');
-if (mode === 'short') await host.click('text=До перевала');
+if (mode === 'short') await host.click('text=До Сити');
 await host.click(`.setting .segment button:text-is("${currency}")`);
 await host.click('text=На выбор');
 await host.waitForSelector('text=Кем вы работаете');
@@ -140,7 +140,7 @@ let clicks = 0;
 let idle = 0;
 let reloads = 0;
 const started = Date.now();
-const names = { голосование: 'vote', 'Партнёры выбирают': 'gather', 'зовёт в долю': 'join', 'Позвать в долю': 'invite', 'Партнёры собрались': 'together', Завершить: 'end', 'Бросить': 'roll', 'Малая сделка': 'deck', 'Взять эту': 'pick', Устоять: 'tempt', Заплатить: 'accident', Пропустить: 'school', 'Просто отдохнуть': 'rest', 'Не участвовать': 'bid', 'Больше ничего': 'market', Готово: 'stock', 'На торги': 'asset', Отказаться: 'deal', Вложить: 'project', 'Пройти перевал': 'cross', Покорить: 'peak', Начать: 'rescue' };
+const names = { голосование: 'vote', 'Партнёры выбирают': 'gather', 'зовёт в долю': 'join', 'Позвать в долю': 'invite', 'Партнёры собрались': 'together', Завершить: 'end', 'Бросить': 'roll', 'Малая сделка': 'deck', 'Взять эту': 'pick', Устоять: 'tempt', Заплатить: 'accident', Пропустить: 'school', 'Просто отдохнуть': 'rest', 'Не участвовать': 'bid', 'Больше ничего': 'market', Готово: 'stock', 'На торги': 'asset', Отказаться: 'deal', Вложить: 'project', 'Подняться в Сити': 'cross', 'Подняться на вершину': 'peak', 'Вызвать аварийную': 'slide', Начать: 'rescue' };
 
 while (Date.now() - started < 9 * 60_000) {
   if (await tv.$('.finish')) break;
@@ -162,7 +162,7 @@ while (Date.now() - started < 9 * 60_000) {
     }
     // Осмысленный выбор: к цели идём всегда, в остальном случайность.
     const want = (t) => buttons.findIndex((b) => b.startsWith(t));
-    let i = [want('Покорить'), want('Пройти перевал'), want('Продать'), want('Взять кредит')].find((k) => k >= 0) ?? -1;
+    let i = [want('Подняться на вершину'), want('Подняться в Сити'), want('Продать'), want('Взять кредит')].find((k) => k >= 0) ?? -1;
     if (i < 0) i = want('Купить') >= 0 && rnd() < 0.85 ? want('Купить') : want('Вложить') >= 0 && rnd() < 0.5 ? want('Вложить') : Math.floor(rnd() * buttons.length);
     if (want('Купить вместе с') >= 0 && rnd() < 0.5) i = want('Купить вместе с');
     if (want('Позвать') >= 0) i = want('Позвать');

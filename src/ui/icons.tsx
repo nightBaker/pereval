@@ -1,14 +1,14 @@
 import {
-  Baby, BadgePercent, Bike, BookOpen, Bot, BriefcaseBusiness, Building2, Calculator, Camera, CarFront, ChevronLeft, ChevronRight, CircleHelp, CloudFog,
-  CloudLightning, CloudRain, CodeXml, Coins, CookingPot, Crown, Dices, Factory, Flag, Gavel, Gift, GraduationCap, HandHeart, Handshake, House, KeyRound, LandPlot,
-  LogOut, Maximize, Megaphone, Minus, Mountain, MountainSnow, Percent, Plug, Plus, Scale, SearchCheck, ShieldCheck, ShoppingBag, Snowflake, Stethoscope, Store, Sun,
-  Tent, ThermometerSun, TrendingUp, Tv, Volume2, VolumeX, Wallet, Warehouse, Wifi, WifiOff, Wind, Wrench, X,
+  Baby, BadgePercent, Bike, BookOpen, Bot, BriefcaseBusiness, Building2, Calculator, Camera, ChevronLeft, ChevronRight, CircleHelp, CloudFog,
+  CloudRain, CodeXml, Coins, CookingPot, Crown, Dices, Factory, Flag, Gavel, GraduationCap, HandHeart, Handshake, House, KeyRound, LandPlot,
+  LogOut, Maximize, Megaphone, Minus, Percent, Plug, Plus, Scale, SearchCheck, ShieldCheck, ShoppingBag, Snowflake, Stethoscope, Store, Sun,
+  ThermometerSun, Trees, TrendingDown, TrendingUp, Tv, Volume2, VolumeX, Wallet, Warehouse, Wifi, WifiOff, Wind, Wrench, X, ZapOff,
 } from 'lucide-preact';
 import { PLAYER_COLORS } from '../shared/data.ts';
 import type { AssetKind, PlateauSpace, ValleySpace, WeatherId } from '../shared/types.ts';
 
 export {
-  BadgePercent, Bot, ChevronLeft, ChevronRight, CircleHelp, Coins, Crown, Dices, Flag, Gavel, HandHeart, Handshake, LogOut, Maximize, Minus, Mountain, Percent, Plus, ShieldCheck,
+  BadgePercent, Bot, ChevronLeft, ChevronRight, CircleHelp, Coins, Crown, Dices, Flag, Gavel, HandHeart, Handshake, LogOut, Maximize, Minus, Percent, Plus, ShieldCheck,
   ShoppingBag, TrendingUp, Tv, Volume2, VolumeX, Wallet, Wifi, WifiOff, X,
 };
 
@@ -22,14 +22,14 @@ const Tooth = ((props: { size?: number | string; class?: string; strokeWidth?: n
 )) as unknown as Icon;
 
 export const SPACE_ICONS: Record<ValleySpace | PlateauSpace, Icon> = {
-  pay: Wallet, deal: Handshake, want: ShoppingBag, market: Store, school: GraduationCap, rest: Tent, family: Baby, storm: CloudLightning,
-  income: Coins, peak: Mountain, project: Factory, event: Megaphone, slide: MountainSnow, audit: SearchCheck, fund: HandHeart,
+  pay: Wallet, deal: Handshake, want: ShoppingBag, market: Store, school: GraduationCap, rest: Trees, family: Baby, storm: TrendingDown,
+  income: Coins, peak: Building2, project: Factory, event: Megaphone, slide: ZapOff, audit: SearchCheck, fund: HandHeart,
 };
 
 /** Цвет знака на клетке: по смыслу. */
 export const SPACE_COLORS: Record<ValleySpace | PlateauSpace, string> = {
-  pay: '#0F7A4C', deal: '#1F5FAF', want: '#C94A06', market: '#1B7FA6', school: '#7A3FA0', rest: '#0F7A4C', family: '#B0427E', storm: '#A8182B',
-  income: '#0F7A4C', peak: '#A8700A', project: '#1F5FAF', event: '#C94A06', slide: '#A8182B', audit: '#A8182B', fund: '#7A3FA0',
+  pay: '#0F7A4C', deal: '#1B66B0', want: '#C94A06', market: '#1B7FA6', school: '#7A3FA0', rest: '#0F7A4C', family: '#B0427E', storm: '#A8182B',
+  income: '#0F7A4C', peak: '#A8700A', project: '#1B66B0', event: '#C94A06', slide: '#A8182B', audit: '#A8182B', fund: '#7A3FA0',
 };
 
 export const WEATHER_ICONS: Record<WeatherId, Icon> = {
@@ -44,8 +44,6 @@ export const PROFESSION_ICONS: Record<string, Icon> = {
 export const ASSET_ICONS: Record<AssetKind, Icon> = {
   garage: Warehouse, studio: House, flat: House, house: House, land: LandPlot, building: Building2, shop: Store, kiosk: Store, business: BriefcaseBusiness,
 };
-
-export const PEAK_ICONS = { mountain: Mountain, gift: Gift, car: CarFront };
 
 /** Силуэты фишек, сетка 24 × 24. Вырезы внутри получаются правилом evenodd. */
 const PIECES: Record<(typeof PLAYER_COLORS)[number]['piece'], string> = {
@@ -71,19 +69,6 @@ export function Piece({ color }: { color: number }) {
   );
 }
 
-/** Знак игры: два дома, чьи крыши складываются в горный перевал. */
-export function Mark({ class: cls }: { class?: string }) {
-  return (
-    <svg class={cls} viewBox="0 0 64 48" aria-hidden="true">
-      <path d="M2 46V27L20 7l18 20v19z" fill="#F7F3E3" stroke="#14201A" stroke-width="3" stroke-linejoin="round" />
-      <path d="M26 46V31L43 15l19 16v15z" fill="#F7F3E3" stroke="#14201A" stroke-width="3" stroke-linejoin="round" />
-      <path d="M20 3L1 25l4.5 3.500L20 12l14.5 16.500L39 25z" fill="#C8202F" stroke="#14201A" stroke-width="2.6" stroke-linejoin="round" />
-      <path d="M43 11L24.5 29l4.2 3.500L43 19l15 13 4.5-3.500z" fill="#1B7A4E" stroke="#14201A" stroke-width="2.6" stroke-linejoin="round" />
-      <path d="M15.5 46v-9h8v9M39 46v-8h8v8" fill="#14201A" />
-    </svg>
-  );
-}
-
 /** Домик за недвижимость и контора за бизнес: стоят рядом с именем владельца. */
 export function Building({ group, part }: { group: 'estate' | 'business'; part?: boolean }) {
   const [width, whole, half, fill] = group === 'estate' ? [24, 'M2 11.5L12 3l10 8.5V21H2z', 'M12 3v18H2v-9.5z', '#1F8A55'] : [30, 'M2 9l7-5h12l7 5v12H2z', 'M15 4v17H2V9l7-5z', '#C8202F'];
@@ -91,7 +76,7 @@ export function Building({ group, part }: { group: 'estate' | 'business'; part?:
     <svg class="building" viewBox={`0 0 ${width} 24`} aria-hidden="true">
       <path d={whole} fill={part ? '#fff' : fill} />
       {part && <path d={half} fill={fill} />}
-      <path d={whole} fill="none" stroke="#14201A" stroke-width="2" stroke-linejoin="round" />
+      <path d={whole} fill="none" stroke="#131C28" stroke-width="2" stroke-linejoin="round" />
     </svg>
   );
 }

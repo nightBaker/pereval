@@ -156,7 +156,8 @@ function Play({ ctx, dice, walking }: { ctx: Ctx; dice: ReturnType<typeof usePla
   useEffect(() => {
     if (wanted && !was.current) {
       setTab('turn');
-      navigator.vibrate?.(s.turn.stage === 'roll' ? [90, 60, 90] : 70);
+      // До первого касания Chrome вибрацию не разрешает и пишет об этом ошибку.
+      if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(s.turn.stage === 'roll' ? [90, 60, 90] : 70);
     }
     was.current = wanted;
   }, [wanted]);
@@ -191,7 +192,7 @@ function Play({ ctx, dice, walking }: { ctx: Ctx; dice: ReturnType<typeof usePla
         <div class="p-head-main">
           <span class="p-name">{me.name}</span>
           <span class="p-free">
-            <span>{me.plateau ? 'Плато' : `Свобода ${percent(f.freedom)}`}</span>
+            <span>{me.plateau ? 'Сити' : `Свобода ${percent(f.freedom)}`}</span>
             <span>{me.plateau ? `доход ${$(me.plateau.income, true)}` : `поток ${$(f.cashflow, true)}`}</span>
           </span>
         </div>

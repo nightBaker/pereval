@@ -1,32 +1,32 @@
-@font-face { font-family: 'Jost'; font-weight: 600; font-display: swap; src: url('fonts/jost-600-cyr.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
-@font-face { font-family: 'Jost'; font-weight: 600; font-display: swap; src: url('fonts/jost-600-lat.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF, U+2212; }
-@font-face { font-family: 'Jost'; font-weight: 800; font-display: swap; src: url('fonts/jost-800-cyr.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
-@font-face { font-family: 'Jost'; font-weight: 800; font-display: swap; src: url('fonts/jost-800-lat.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF, U+2212; }
+@font-face { font-family: 'Overpass'; font-weight: 800; font-display: swap; src: url('fonts/overpass-800-cyr.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Overpass'; font-weight: 800; font-display: swap; src: url('fonts/overpass-800-lat.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: 'Overpass'; font-weight: 800; font-display: swap; src: url('fonts/overpass-800-cur.woff2') format('woff2'); unicode-range: U+20A0-20AB, U+20AD-20CF; }
 @font-face { font-family: 'Golos'; font-weight: 400; font-display: swap; src: url('fonts/golos-400-cyr.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: 'Golos'; font-weight: 400; font-display: swap; src: url('fonts/golos-400-lat.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF, U+2212; }
 @font-face { font-family: 'Golos'; font-weight: 600; font-display: swap; src: url('fonts/golos-600-cyr.woff2') format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: 'Golos'; font-weight: 600; font-display: swap; src: url('fonts/golos-600-lat.woff2') format('woff2'); unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20CF, U+2212; }
 
 :root {
-  /* Настольная игра: зелёное сукно, мятная доска, кремовый картон, чёрная обводка. */
-  --felt: #14513f;
-  --felt-deep: #0e3b2e;
-  --board: #d3e8d5;
-  --paper: #fffdf4;
-  --ink: #14201a;
-  --ink-2: #4f5c54;
-  --hair: #cfd6c6;
-  --go: #0c6b4b;
-  --go-deep: #084d36;
-  --go-wash: #e0f0df;
-  --brand: #c8202f;
-  --gold: #f5b81c;
-  --gold-wash: #ffeebb;
+  /* Город: асфальт, светлые кварталы, синяя эмаль уличных табличек, жёлтая разметка и окна. */
+  --asphalt: #2b3644;
+  --asphalt-deep: #1e2732;
+  --board: #dde5ec;
+  --paper: #ffffff;
+  --ink: #131c28;
+  --ink-2: #4a5867;
+  --hair: #d3dce4;
+  --go: #1b66b0;
+  --go-deep: #124a82;
+  --go-wash: #e3eef9;
+  --brand: #d7263d;
+  --gold: #ffc21a;
+  --gold-wash: #fff0c0;
   --good: #0b6b46;
-  --good-wash: #d8efd9;
+  --good-wash: #d8f0e0;
   --bad: #b3162b;
-  --bad-wash: #fbe0dd;
-  --head: 'Jost', 'Golos', 'Century Gothic', 'Futura', sans-serif;
+  --bad-wash: #fbe1e0;
+  /* Overpass вырос из шрифта дорожных знаков. */
+  --head: 'Overpass', 'Golos', 'Arial Black', sans-serif;
   --text: 'Golos', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -36,29 +36,40 @@ body { font-family: var(--text); color: var(--ink); background: var(--board); li
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; }
 svg { display: block; flex: none; }
-h1, h2, h3 { font-family: var(--head); font-weight: 800; line-height: 1.08; letter-spacing: -.005em; }
+h1, h2, h3 { font-family: var(--head); font-weight: 800; line-height: 1.12; letter-spacing: -.01em; }
 
 /* ── Фишка игрока. Размер задаёт font-size: 1em это диаметр ────────────────── */
 .piece { display: inline-flex; align-items: center; justify-content: center; width: 1em; height: 1em; flex: none; border-radius: 50%; background: var(--c); border: .05em solid var(--ink); box-shadow: inset 0 0 0 .05em rgba(255, 255, 255, .5), 0 .07em 0 var(--ink); }
 .piece svg { width: .62em; height: .62em; }
 
-.mark { width: 1.333em; height: 1em; }
+/* Размер названия задаёт ширина. */
+.wordmark { display: block; font-size: 1em; color: var(--ink); }
+.wordmark svg { width: 100%; height: auto; }
+.scene { width: 1.6em; height: 1em; }
 .building { width: 1em; height: 1em; }
 
-/* ── Карточка: картон с двойной рамкой. Всё в em: один компонент для ТВ и телефона ── */
-.sheet { background: var(--paper); border: .13em solid var(--ink); border-radius: .5em; padding: .55em; box-shadow: inset 0 0 0 .3em var(--paper), inset 0 0 0 .38em var(--ink); }
-.sheet-head { display: flex; align-items: center; justify-content: center; padding: .42em .7em .46em; background: var(--deck); color: #fff; border-bottom: .1em solid var(--ink); font-family: var(--head); font-weight: 800; font-size: 1.12em; line-height: 1.15; text-align: center; }
-.sheet-icon { margin-right: .5em; }
-.sheet-kind { font-weight: 600; }
-.sheet-kind::before { content: '·'; margin: 0 .4em; }
-.sheet-body { padding: .85em .9em .8em; text-align: center; }
-.sheet-body h2 { font-size: 1.75em; margin-bottom: .25em; }
+/* ── Башня. 1em это её высота ──────────────────────────────────────────────── */
+.tower-box { position: relative; flex: none; width: .288em; }
+.tower { width: .288em; height: 1em; }
+.lift { position: absolute; left: 50%; font-size: .15em; margin-left: -.5em; transition: bottom .9s ease-in-out; }
+.lift .piece { display: flex; }
+
+/* ── Карточка. Всё в em: один компонент для ТВ и телефона ─────────────────── */
+.sheet { position: relative; background: var(--paper); border: .13em solid var(--ink); border-radius: .8em; }
+.sheet-view { height: 4.5em; padding-top: .4em; overflow: hidden; border-bottom: .13em solid var(--ink); border-radius: .66em .66em 0 0; background: linear-gradient(#9ad5f3, #e2f4fc); }
+.sheet-view .scene { width: auto; height: 100%; margin: 0 auto; }
+/* Шапка как уличная табличка: эмаль и белая линия по краю. */
+.sheet-head { display: flex; align-items: center; justify-content: center; margin: .4em; padding: .55em .8em .45em; background: var(--deck); color: #fff; border-radius: .42em; box-shadow: inset 0 0 0 .13em var(--deck), inset 0 0 0 .21em rgba(255, 255, 255, .8); font-family: var(--head); font-weight: 800; font-size: .98em; line-height: 1.15; white-space: nowrap; }
+.sheet-icon { margin: -.1em .5em 0 0; }
+.sheet-kind::before { content: '·'; margin: 0 .5em 0 .4em; }
+.sheet-body { padding: .5em 1.1em .8em; text-align: center; }
+.sheet-body h2 { font-size: 1.6em; margin-bottom: .25em; }
 .sheet-body p { font-size: 1em; line-height: 1.4; }
-.facts { border-top: .1em solid var(--ink); padding: .2em .9em .3em; }
-.fact { display: flex; align-items: baseline; justify-content: space-between; padding: .34em 0 .38em; border-top: .08em dotted #98a39a; }
+.facts { border-top: .1em solid var(--ink); padding: .2em 1.1em .3em; }
+.fact { display: flex; align-items: baseline; justify-content: space-between; padding: .34em 0 .38em; border-top: .08em dotted #9aa7b3; }
 .fact:first-child { border-top: 0; }
 .fact dt { line-height: 1.25; }
-.fact dd { font-family: var(--head); font-weight: 800; font-size: 1.3em; line-height: 1.15; text-align: right; padding-left: .7em; }
+.fact dd { font-family: var(--head); font-weight: 800; font-size: 1.2em; line-height: 1.15; text-align: right; padding-left: .7em; }
 .good { color: var(--good); }
 .bad { color: var(--bad); }
 
@@ -83,6 +94,6 @@ h1, h2, h3 { font-family: var(--head); font-weight: 800; line-height: 1.08; lett
 .shares { display: flex; height: 2em; border: .13em solid var(--ink); border-radius: .5em; overflow: hidden; background: #fff; }
 .shares span { display: flex; align-items: center; justify-content: center; overflow: hidden; font-family: var(--head); font-weight: 800; line-height: 1; white-space: nowrap; }
 .shares span + span { border-left: .13em solid var(--ink); }
-.shares .free { color: var(--ink); background: repeating-linear-gradient(135deg, #fff, #fff .4em, #dfe6d8 .4em, #dfe6d8 .8em); }
+.shares .free { color: var(--ink); background: repeating-linear-gradient(135deg, #fff, #fff .4em, #dfe6ec .4em, #dfe6ec .8em); }
 .shares .piece { font-size: 1.35em; margin-right: .2em; }
 .shares .slim { font-size: .78em; }

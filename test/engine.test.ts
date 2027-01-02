@@ -47,7 +47,7 @@ describe('данные', () => {
   it('на развилке всегда доступен хотя бы один вариант', () => {
     for (const c of WANT_DECK) if (c.type === 'choice') expect(c.options.some((o) => (o.will ?? 0) >= 0)).toBe(true);
   });
-  it('поле собрано верно, у каждой вершины своё место', () => {
+  it('поле собрано верно, у каждой башни своё место', () => {
     expect(VALLEY).toHaveLength(28);
     expect(PLATEAU).toHaveLength(24);
     expect(PEAK_SPACES).toHaveLength(PEAKS.length);
@@ -62,7 +62,7 @@ describe('данные', () => {
 });
 
 describe('лобби', () => {
-  it('не пускает одинаковые имена, цвета и вершины', () => {
+  it('не пускает одинаковые имена, цвета и башни', () => {
     const s = createGame('TEST', 1);
     const a = addPlayer(s, { name: ' Аня ' });
     const b = addPlayer(s, { name: 'Борис' });
@@ -320,7 +320,7 @@ describe('деньги и долги', () => {
   });
 });
 
-describe('перевал и вершина', () => {
+describe('Сити и вершина', () => {
   const makeFree = (s: GameState, p: Player) => {
     plain(p);
     p.holdings = [{ id: 'h', cardId: 'b1', kind: 'house', title: 'Дом', price: 1, down: 1, debt: 0, flow: finance(s, p).expenses, units: 1 }];
@@ -337,7 +337,7 @@ describe('перевал и вершина', () => {
     mutate(s, p.id, { t: 'roll' });
     expect(s.turn.dice).toHaveLength(2);
   });
-  it('в короткой партии перевал сразу приносит победу', () => {
+  it('в короткой партии подъём в Сити сразу приносит победу', () => {
     const s = createGame('TEST', 3);
     updateSettings(s, { mode: 'short' });
     addPlayer(s, { name: 'Аня' });
@@ -349,7 +349,7 @@ describe('перевал и вершина', () => {
     expect(s).toMatchObject({ phase: 'over', winner: p.id });
     expect(s.ranking[0]).toBe(p.id);
   });
-  it('вершину покоряют, когда доходят до неё с деньгами', () => {
+  it('на вершину поднимаются, когда доходят до своей башни с деньгами', () => {
     const s = table();
     const p = current(s);
     makeFree(s, p);

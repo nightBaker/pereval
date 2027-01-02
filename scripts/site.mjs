@@ -6,18 +6,14 @@ import * as esbuild from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { copyFonts } from './fonts.mjs';
 
 const site = 'site';
 const out = site;
 fs.rmSync(site, { recursive: true, force: true });
-for (const d of [`${out}/fonts`, `${out}/p`, `${site}/demo`, `${site}/tv`, `${site}/play/p`]) fs.mkdirSync(d, { recursive: true });
+for (const d of [`${out}/p`, `${site}/demo`, `${site}/tv`, `${site}/play/p`]) fs.mkdirSync(d, { recursive: true });
 
-for (const [pkg, short, weights] of [['jost', 'jost', [600, 800]], ['golos-text', 'golos', [400, 600]]]) {
-  for (const w of weights) {
-    for (const [set, tag] of [['cyrillic', 'cyr'], ['latin', 'lat']]) fs.copyFileSync(`node_modules/@fontsource/${pkg}/files/${pkg}-${set}-${w}-normal.woff2`, `${out}/fonts/${short}-${w}-${tag}.woff2`);
-  }
-  fs.copyFileSync(`node_modules/@fontsource/${pkg}/LICENSE`, `${out}/fonts/${short}-LICENSE.txt`);
-}
+copyFonts(`${out}/fonts`);
 fs.copyFileSync('assets/icon.svg', `${out}/icon.svg`);
 
 const web = { bundle: true, minify: true, jsx: 'automatic', jsxImportSource: 'preact', external: ['*.woff2', '*.svg'], loader: { '.mp4': 'dataurl' }, legalComments: 'none', logLevel: 'warning', format: 'iife', charset: 'utf8' };
@@ -32,10 +28,10 @@ const page = ({ name, up = '', viewport, head = '' }) => `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Перевал</title>
+<title>Мегаполис</title>
 ${head}<meta name="viewport" content="${viewport}">
-<meta name="theme-color" content="#14513f">
-<meta name="description" content="Перевал: игра о деньгах и свободе. Поле на телевизоре, ходы на телефонах.">
+<meta name="theme-color" content="#1b66b0">
+<meta name="description" content="Мегаполис: настольная игра о деньгах. Поднимитесь с городских улиц на вершину своей башни. Поле на телевизоре, ходы на телефонах.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="${up}icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${up}${ref(`${name}.css`)}">
@@ -61,7 +57,7 @@ const moved = (to) => `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Перевал</title>
+<title>Мегаполис</title>
 <meta name="robots" content="noindex">
 <script>location.replace('${to}' + location.search + location.hash);</script>
 </head>

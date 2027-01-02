@@ -10,14 +10,14 @@
 /*FONTS*/
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; font-size: 10px; }
-body { font-family: 'Golos', Roboto, Arial, sans-serif; color: #1b2430; background: #eef3ec; line-height: 1.4; }
-h1, h2, .big { font-family: 'Sofia Cond', 'Arial Narrow', sans-serif; font-weight: 900; line-height: 1.05; }
-.box { background: #fff; border: .2rem solid #1b2430; }
-.verdict { background: #a0148e; color: #fff; }
+body { font-family: 'Golos', Roboto, Arial, sans-serif; color: #131c28; background: #dde5ec; line-height: 1.4; }
+h1, h2, .big { font-family: 'Overpass', 'Arial Black', sans-serif; font-weight: 800; line-height: 1.12; }
+.box { background: #fff; border: .2rem solid #131c28; }
+.verdict { background: #1b66b0; color: #fff; }
 .verdict.good { background: #0d7342; }
 .verdict.bad { background: #bd1436; }
 .rows { list-style: none; }
-.rows li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; border-top: .1rem solid #cfd8d2; }
+.rows li { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; border-top: .1rem solid #d3dce4; }
 .rows li:first-child { border-top: 0; }
 .rows b { font-weight: 600; display: block; }
 .rows small { color: #55606d; display: block; }
@@ -29,13 +29,13 @@ h1, h2, .big { font-family: 'Sofia Cond', 'Arial Narrow', sans-serif; font-weigh
 /* Телевизор: 1rem = 1/192 ширины экрана */
 .tv { height: 108rem; padding: 4rem; display: -webkit-flex; display: flex; }
 .tv .left { width: 66rem; margin-right: 4rem; padding: 4rem; text-align: center; }
-.tv .left h1 { font-size: 6.4rem; }
+.tv .left h1 { font-size: 4.6rem; }
 .tv .left p { font-size: 2.6rem; margin-top: 1.6rem; }
 .tv .qr { width: 52rem; height: 52rem; margin: 2.4rem auto 0; }
 .tv .qr svg { width: 100%; height: 100%; display: block; }
 .tv .right { -webkit-flex: 1; flex: 1; min-width: 0; }
 .tv .verdict { padding: 3.2rem 4rem; }
-.tv .verdict h2 { font-size: 7rem; }
+.tv .verdict h2 { font-size: 5.2rem; }
 .tv .verdict p { font-size: 2.8rem; margin-top: 1rem; }
 .tv .rows { margin-top: 3rem; }
 .tv .rows li { padding: 1.5rem 3rem; }
@@ -43,22 +43,22 @@ h1, h2, .big { font-family: 'Sofia Cond', 'Arial Narrow', sans-serif; font-weigh
 .tv .rows small { font-size: 2.3rem; }
 .tv .mark { width: 5rem; height: 5rem; line-height: 5rem; font-size: 3rem; margin-right: 2.4rem; }
 .tv .tap { margin-top: 3rem; padding: 2rem 3rem; font-size: 2.6rem; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-.tv .tap .big { font-size: 9rem; color: #a0148e; margin-right: 2.4rem; min-width: 7rem; text-align: center; }
+.tv .tap .big { font-size: 7rem; color: #1b66b0; margin-right: 2.4rem; min-width: 7rem; text-align: center; }
 
 /* Телефон */
 .ph { max-width: 52rem; margin: 0 auto; padding: 1.4rem 1.4rem 4rem; font-size: 1.6rem; }
 .ph .verdict { padding: 1.8rem; }
-.ph .verdict h2 { font-size: 3.4rem; }
+.ph .verdict h2 { font-size: 2.6rem; }
 .ph .verdict p { margin-top: .6rem; }
-.ph button { display: block; width: 100%; font: inherit; font-weight: 600; font-size: 1.8rem; padding: 1.7rem 1rem; margin-top: 1.4rem; border: .2rem solid #1b2430; border-radius: 0; background: #fff; color: #1b2430; -webkit-appearance: none; appearance: none; }
-.ph button.main { background: #a0148e; color: #fff; }
-.ph button[disabled] { background: #dfe5e0; color: #55606d; border-color: #b4beb7; }
+.ph button { display: block; width: 100%; font: inherit; font-weight: 600; font-size: 1.8rem; padding: 1.7rem 1rem; margin-top: 1.4rem; border: .2rem solid #131c28; border-radius: 0; background: #fff; color: #131c28; -webkit-appearance: none; appearance: none; }
+.ph button.main { background: #1b66b0; color: #fff; }
+.ph button[disabled] { background: #e6ebf0; color: #55606d; border-color: #a5b1bc; }
 .ph .echo { text-align: center; margin-top: 1rem; min-height: 2.3rem; }
 .ph .rows { margin-top: 1.4rem; }
 .ph .rows li { padding: 1.1rem 1.4rem; }
 .ph .rows small { font-size: 1.4rem; overflow-wrap: break-word; word-wrap: break-word; }
 .ph .mark { width: 2.8rem; height: 2.8rem; line-height: 2.8rem; margin-right: 1.3rem; }
-.ph textarea { width: 100%; height: 15rem; margin-top: 1rem; font: 1.3rem/1.4 monospace; padding: 1rem; border: .1rem solid #cfd8d2; }
+.ph textarea { width: 100%; height: 15rem; margin-top: 1rem; font: 1.3rem/1.4 monospace; padding: 1rem; border: .1rem solid #d3dce4; }
 </style>
 </head>
 <body>
@@ -516,7 +516,7 @@ h1, h2, .big { font-family: 'Sofia Cond', 'Arial Narrow', sans-serif; font-weigh
     q.make();
     n = q.getModuleCount();
     for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (q.isDark(y, x)) path += 'M' + x + ' ' + y + 'h1v1h-1z';
-    return '<svg viewBox="-3 -3 ' + (n + 6) + ' ' + (n + 6) + '" shape-rendering="crispEdges" role="img" aria-label="QR-код для телефона"><rect x="-3" y="-3" width="' + (n + 6) + '" height="' + (n + 6) + '" fill="#fff"/><path d="' + path + '" fill="#1b2430"/></svg>';
+    return '<svg viewBox="-3 -3 ' + (n + 6) + ' ' + (n + 6) + '" shape-rendering="crispEdges" role="img" aria-label="QR-код для телефона"><rect x="-3" y="-3" width="' + (n + 6) + '" height="' + (n + 6) + '" fill="#fff"/><path d="' + path + '" fill="#131c28"/></svg>';
   }
   function plain(title, text, button, go) {
     $('app').className = 'ph';

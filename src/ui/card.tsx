@@ -3,14 +3,15 @@ import { ASSET_INFO, PEAKS, PEAK_SPACES, PLATEAU, SPACE_INFO, TICKERS, VALLEY, W
 import { bankRate, creditPayment, downFor, flowFor, temptCost } from '../shared/finance.ts';
 import type { AnyCard, CurrencyId, DeckId, MarketEffect, PlateauSpace, Player, PublicState, Tone, ValleySpace } from '../shared/types.ts';
 import { money, percent } from './format.ts';
+import { AssetView, PlaceView, hasPlace } from './city.tsx';
 import { ASSET_ICONS, SPACE_COLORS, SPACE_ICONS, TrendingUp } from './icons.tsx';
 
 export const DECK_LOOK: Record<DeckId, { title: string; color: string }> = {
-  small: { title: 'Малая сделка', color: '#1F5FAF' },
-  big: { title: 'Крупная сделка', color: '#5B2A86' },
+  small: { title: 'Малая сделка', color: '#1B66B0' },
+  big: { title: 'Крупная сделка', color: '#7A3B8F' },
   market: { title: 'Рынок', color: '#14708F' },
   want: { title: 'Хотелка', color: '#C94A06' },
-  project: { title: 'Проект', color: '#1F5FAF' },
+  project: { title: 'Проект', color: '#1B66B0' },
   event: { title: 'Событие', color: '#C94A06' },
 };
 
@@ -39,13 +40,13 @@ function effectFacts(e: MarketEffect, c: CurrencyId, s: PublicState): Fact[] {
     case 'dividend':
       return [{ label: 'Акции', value: `«${TICKERS[e.ticker].name}»` }, { label: 'За каждую акцию', value: signed(e.perShare, c), tone: 'good' }];
     case 'salary':
-      return [{ label: 'Зарплата в долине', value: `+${e.pct}%`, tone: 'good' }];
+      return [{ label: 'Зарплата в городе', value: `+${e.pct}%`, tone: 'good' }];
     case 'living':
       return [{ label: 'Расходы на жизнь', value: `+${e.pct}%`, tone: 'bad' }];
     case 'weather':
       return [{ label: 'Погода', value: WEATHER[e.to].title }];
     case 'will':
-      return [{ label: 'Воля у всех в долине', value: `+${e.add}`, tone: 'good' }];
+      return [{ label: 'Воля у всех в городе', value: `+${e.add}`, tone: 'good' }];
   }
 }
 
@@ -95,7 +96,7 @@ export function cardFacts(card: AnyCard, s: PublicState, p: Player): Fact[] {
     case 'project':
       return [
         { label: 'Вложить', value: money(card.cost, c) },
-        { label: 'Доход плато', value: signed(card.flow, c), tone: 'good' },
+        { label: 'Доход в Сити', value: signed(card.flow, c), tone: 'good' },
         ...(card.need ? [{ label: 'Нужно на кубике', value: `от ${card.need}`, tone: 'bad' as Tone }] : []),
       ];
     case 'event': {
@@ -139,12 +140,24 @@ export function FactGrid({ facts }: { facts: Fact[] }) {
   );
 }
 
+/** Здание на карточке: само имущество, то, что ищет покупатель, или место, где всё происходит. */
+function viewOf(card: AnyCard) {
+  if (card.type === 'asset') return <AssetView kind={card.kind} />;
+  if (card.type === 'market' || card.type === 'notice') return 'kind' in card.effect ? <AssetView kind={card.effect.kind} /> : <PlaceView space="market" />;
+  if (card.type === 'stock') return <PlaceView space="market" />;
+  if (card.type === 'tempt') return <PlaceView space="want" />;
+  if (card.type === 'project') return <AssetView kind="business" />;
+  return null;
+}
+
 export function CardSheet({ id, deck, s, p }: { id: string; deck: DeckId; s: PublicState; p: Player }) {
   const card = cardById(id);
   const look = DECK_LOOK[deck];
   const Icon = card.type === 'asset' ? ASSET_ICONS[card.kind] : card.type === 'stock' ? TrendingUp : SPACE_ICONS[deck === 'small' || deck === 'big' ? 'deal' : deck];
+  const view = viewOf(card);
   return (
     <article class="sheet" style={{ '--deck': look.color }}>
+      {view && <div class="sheet-view">{view}</div>}
       <header class="sheet-head">
         <Icon class="sheet-icon" size="1.5em" />
         <span>{look.title}</span>
@@ -161,11 +174,16 @@ export function CardSheet({ id, deck, s, p }: { id: string; deck: DeckId; s: Pub
   );
 }
 
-/** Лист клетки без карточки: касса, семья, гроза и так далее. */
+/** Лист клетки без карточки: касса, семья, кризис и так далее. */
 export function SpaceSheet({ space, text }: { space: ValleySpace | PlateauSpace; text?: string }) {
   const Icon = SPACE_ICONS[space];
   return (
     <article class="sheet" style={{ '--deck': SPACE_COLORS[space] }}>
+      {hasPlace(space) && (
+        <div class="sheet-view">
+          <PlaceView space={space} />
+        </div>
+      )}
       <header class="sheet-head">
         <Icon class="sheet-icon" size="1.5em" />
         <span>{SPACE_INFO[space].title}</span>

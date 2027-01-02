@@ -63,11 +63,11 @@ for (let g = 0; g < +games; g++) {
 const q = (a: number[], k: number) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * k)] ?? NaN;
 console.log(`партий ${rounds.length}, зависло ${stuck}, действий на партию ${(actions / +games).toFixed(0)}`);
 console.log(`кругов до конца: 10% ${q(rounds, 0.1)}, медиана ${q(rounds, 0.5)}, 90% ${q(rounds, 0.9)}`);
-console.log(`ходов победителя на плато: медиана ${q(plateauTurns, 0.5)}, 90% ${q(plateauTurns, 0.9)}`);
-console.log(`банкротств на партию ${(bankrupt / +games).toFixed(2)}, не дошли до перевала ${((never / (+games * +seats)) * 100).toFixed(0)}%`);
+console.log(`ходов победителя в Сити: медиана ${q(plateauTurns, 0.5)}, 90% ${q(plateauTurns, 0.9)}`);
+console.log(`банкротств на партию ${(bankrupt / +games).toFixed(2)}, не дошли до Сити ${((never / (+games * +seats)) * 100).toFixed(0)}%`);
 console.log(`на партию: приглашений в долю ${(asked / +games).toFixed(1)}, куплено вместе ${(together / +games).toFixed(1)}, продано голосованием ${(soldTogether / +games).toFixed(1)}`);
 for (const d of PROFESSIONS) {
   const n = plays.get(d.id) ?? 0;
   const c = cross.get(d.id) ?? [];
-  console.log(`${d.title.padEnd(12)} побед ${(((wins.get(d.id) ?? 0) / Math.max(1, n)) * 100).toFixed(1).padStart(5)}%  перевал: медиана хода ${q(c, 0.5)}, дошли ${((c.length / Math.max(1, n)) * 100).toFixed(0)}%`);
+  console.log(`${d.title.padEnd(12)} побед ${(((wins.get(d.id) ?? 0) / Math.max(1, n)) * 100).toFixed(1).padStart(5)}%  Сити: медиана хода ${q(c, 0.5)}, дошли ${((c.length / Math.max(1, n)) * 100).toFixed(0)}%`);
 }
